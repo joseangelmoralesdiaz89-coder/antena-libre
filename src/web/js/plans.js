@@ -28,7 +28,7 @@ ANTENA_PLANS.renderSheet = function(antenaId, freqMhz = 1800) {
       <line x1="30" y1="45" x2="172" y2="45" stroke="#c2410c" stroke-width="5"/>
       <line x1="188" y1="45" x2="330" y2="45" stroke="#c2410c" stroke-width="5"/>
       <line x1="176" y1="45" x2="176" y2="95" stroke="#0f172a" stroke-width="2.5"/>
-      <line x1="184" y1="45" x2="184" y2="95" stroke="#475569" stroke-width="2" stroke-dasharray="4 2"/>
+      <line x1="184" y1="45" x2="184" y2="95" stroke="#475569" stroke-width="2.4" stroke-dasharray="4 2"/>
       <text x="180" y="24" text-anchor="middle" font-size="11" fill="#0f172a">Gap 4-8 mm · Coaxial 50 Ω</text>
       <text x="180" y="110" text-anchor="middle" font-size="11" fill="#334155">Vivo (centro) y malla separados</text>
     </svg>
