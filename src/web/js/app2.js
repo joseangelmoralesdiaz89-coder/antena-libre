@@ -218,38 +218,179 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
 }).catch(function () {}).then(function () { AL.towers.load(AL.CFG.towerFiles || [], boot); });
 })(window.AL);
 
-
 ;(function(AL){
   if (!AL) return;
   AL.plans = AL.plans || {};
-  if (typeof AL.plans.sheet !== "function") {
-    AL.plans.sheet = function(id, freq){
-      var f = freq || 1800;
-      var l = (299792.458 / f).toFixed(1);
-      return '<svg viewBox="0 0 340 110" class="ant"><line x1="30" y1="50" x2="160" y2="50" stroke="#f97316" stroke-width="4"/><line x1="180" y1="50" x2="310" y2="50" stroke="#f97316" stroke-width="4"/><text x="170" y="22" fill="#cbd5e1" font-size="10" text-anchor="middle">' + (id || 'ANTENA') + ' · ' + f + ' MHz · λ=' + l + ' mm</text></svg>';
-    };
-  }
-  if (typeof AL.plans.png !== "function") {
+  function mmN(x){ return x < 100 ? x.toFixed(1) : String(Math.round(x)); }
+  function cmN(x){ return (x / 10).toFixed(2).replace(/\.?0+$/, ''); }
+  function fmtBoth(x){ return cmN(x) + ' cm (' + mmN(x) + ' mm)'; }
+
+  var NAMES = {
+    yagi3: 'YAGI DE 3 ELEMENTOS',
+    yagi5: 'YAGI DE 5 ELEMENTOS',
+    biquad: 'BIQUAD / DOBLE ROMBO',
+    dipolo: 'DIPOLO DE MEDIA ONDA',
+    gp: 'MONOPOLO GROUND PLANE',
+    corner: 'REFLECTOR DE ESQUINA 90°',
+    cantenna: 'CANTENNA (GUÍA CILÍNDRICA)',
+    dish: 'PARABÓLICA DE REJILLA'
+  };
+
+  AL.plans.sheet = function(id, freq, opts){
+    var key = id || 'yagi3';
+    var f = Number(freq) || 1842.5;
+    var o = opts || {};
+    var l = 299792.458 / f;
+    var title = NAMES[key] || key.toUpperCase();
+    var chokeD = l / 3;
+    var gap = 0.02 * l;
+
+    var topLine = '';
+    var mainSvg = '';
+    var midSvg = '';
+    var connSvg = '';
+    var mountSvg = '';
+    var footerNotes = '';
+
+    if (key === 'yagi3' || key === 'yagi5') {
+      var Y = (AL.YAGIS && AL.YAGIS[key]) || (key === 'yagi5'
+        ? { L: [0.50, 0.458, 0.435, 0.425, 0.415], X: [0, 0.18, 0.34, 0.56, 0.82] }
+        : { L: [0.495, 0.458, 0.432], X: [0, 0.20, 0.45] });
+      var boom = Y.X[Y.X.length - 1] * l;
+      var boomTot = boom + 40;
+      var s1 = Y.X.length > 1 ? (Y.X[1] - Y.X[0]) * l : 0.2 * l;
+      var s2 = Y.X.length > 2 ? (Y.X[Y.X.length - 1] - Y.X[1]) * l : 0.25 * l;
+      var dLen = Y.L[1] * l;
+      var arm = (dLen - gap) / 2;
+      var rod = Math.max(1.5, Math.min(6, +(0.01 * l).toFixed(1)));
+      topLine = 'Largo total del travesaño (boom): ' + fmtBoth(boom) + ' · Total con sobra: ' + mmN(boomTot) + ' mm | Varilla Ø ~' + rod + ' mm';
+
+      var elsSvg = '';
+      var drillPts = '';
+      Y.L.forEach(function(L_, idx){
+        var ex = 140 + (Y.X[idx] / (Y.X[Y.X.length - 1] || 1)) * 420;
+        var elLen = L_ * l;
+        var halfH = Math.max(24, Math.min(56, (elLen / l) * 95));
+        var nm = idx === 0 ? 'R' : (idx === 1 ? 'D' : 'd' + (idx - 1));
+        var col = idx === 0 ? '#c2410c' : (idx === 1 ? '#15803d' : '#1d4ed8');
+        var lbl = idx === 0 ? (nm + ': ' + mmN(elLen) + ' mm') : (idx === 1 ? (nm + ': ' + mmN(elLen) + ' mm') : (nm + ': ' + mmN(elLen) + ' mm'));
+        var subLbl = idx === 0 ? cmN(elLen) + ' cm' : (idx === 1 ? 'activo en el centro' : cmN(elLen) + ' cm');
+        elsSvg += '<line x1="' + ex.toFixed(1) + '" y1="' + (95 - halfH).toFixed(1) + '" x2="' + ex.toFixed(1) + '" y2="' + (95 + halfH).toFixed(1) + '" stroke="' + col + '" stroke-width="6" stroke-linecap="round"/>';
+        elsSvg += '<text x="' + ex.toFixed(1) + '" y="' + (95 - halfH - 18).toFixed(1) + '" font-size="13" font-weight="700" fill="#111" text-anchor="middle">' + lbl + '</text>';
+        elsSvg += '<text x="' + ex.toFixed(1) + '" y="' + (95 - halfH - 4).toFixed(1) + '" font-size="11.5" fill="#334155" text-anchor="middle">' + subLbl + '</text>';
+
+        var dp = Math.round(Y.X[idx] * l + 20);
+        drillPts += '<circle cx="' + ex.toFixed(1) + '" cy="58" r="4" fill="#111"/>';
+        drillPts += '<text x="' + ex.toFixed(1) + '" y="22" font-size="12" font-weight="700" fill="#111" text-anchor="middle">' + dp + ' mm</text>';
+        drillPts += '<text x="' + ex.toFixed(1) + '" y="36" font-size="11" fill="#334155" text-anchor="middle">' + nm + ' · Ø ' + rod + ' mm</text>';
+      });
+
+      mainSvg = '<rect x="115" y="91" width="470" height="8" rx="3" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>' +
+        elsSvg +
+        '<line x1="140" y1="162" x2="350" y2="162" stroke="#111" stroke-width="1.2"/>' +
+        '<text x="245" y="177" font-size="12" font-weight="700" fill="#111" text-anchor="middle">' + fmtBoth(s1) + '</text>' +
+        '<line x1="350" y1="162" x2="560" y2="162" stroke="#111" stroke-width="1.2"/>' +
+        '<text x="455" y="177" font-size="12" font-weight="700" fill="#111" text-anchor="middle">' + fmtBoth(s2) + '</text>' +
+        '<text x="350" y="198" font-size="12.5" font-weight="700" fill="#111" text-anchor="middle">R = Reflector | D = Activo | d1.. = Directores</text>';
+
+      midSvg = '<rect x="95" y="53" width="510" height="10" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
+        drillPts +
+        '<text x="350" y="84" font-size="12" fill="#334155" text-anchor="middle">Medidas desde el extremo del reflector (incluyen 20 mm de sobra) · broca Ø ' + rod + ' mm</text>';
+
+      connSvg = '<line x1="110" y1="45" x2="326" y2="45" stroke="#c2410c" stroke-width="6" stroke-linecap="round"/>' +
+        '<line x1="354" y1="45" x2="570" y2="45" stroke="#c2410c" stroke-width="6" stroke-linecap="round"/>' +
+        '<circle cx="326" cy="45" r="5" fill="#15803d"/><circle cx="354" cy="45" r="5" fill="#1d4ed8"/>' +
+        '<text x="218" y="26" font-size="12.5" font-weight="700" fill="#111" text-anchor="middle">' + fmtBoth(arm) + '</text>' +
+        '<text x="340" y="22" font-size="11.5" font-weight="700" fill="#111" text-anchor="middle">sep ' + mmN(gap) + ' mm</text>' +
+        '<text x="462" y="26" font-size="12.5" font-weight="700" fill="#111" text-anchor="middle">' + fmtBoth(arm) + '</text>' +
+        '<text x="255" y="72" font-size="12" fill="#111" text-anchor="end">Suelda vivo (centro) aquí</text>' +
+        '<text x="425" y="72" font-size="12" fill="#111" text-anchor="start">Suelda malla aquí</text>' +
+        '<ellipse cx="430" cy="96" rx="34" ry="12" fill="none" stroke="#1e293b" stroke-width="3.5"/>' +
+        '<path d="M326 45 L326 84 L396 96 M354 45 L354 84 L396 96 M464 96 L540 102" fill="none" stroke="#334155" stroke-width="2.5"/>' +
+        '<text x="472" y="88" font-size="11.5" font-weight="700" fill="#111">Choke de RF: 3–4 vueltas (Ø ≈ ' + fmtBoth(chokeD) + ')</text>';
+
+      mountSvg = '<rect x="130" y="54" width="440" height="10" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
+        '<line x1="210" y1="22" x2="210" y2="92" stroke="#c2410c" stroke-width="5"/>' +
+        '<line x1="340" y1="22" x2="340" y2="92" stroke="#15803d" stroke-width="5"/>' +
+        '<line x1="470" y1="22" x2="470" y2="92" stroke="#1d4ed8" stroke-width="5"/>' +
+        '<rect x="331" y="50" width="18" height="18" fill="none" stroke="#f59e0b" stroke-width="2"/>' +
+        '<text x="235" y="16" font-size="11.5" font-weight="700" fill="#111">Travesaño aislante o aluminio</text>' +
+        '<text x="358" y="38" font-size="11.5" font-weight="700" fill="#111">Soportes no metálicos</text>' +
+        '<text x="488" y="82" font-size="11.5" font-weight="700" fill="#111">Cable coaxial 50 ohms (RG58 / SMA)</text>';
+
+      footerNotes = '<b>CONEXIÓN:</b> Malla del coaxial a un brazo del activo, vivo al otro. Los elementos pasivos no se conectan eléctricamente al cable.<br>' +
+        '<b>ORIENTACIÓN:</b> Reflector (R) queda ATRÁS y directores hacia la torre. Apuntar con brújula al RSRP de la torre más cercana.';
+    } else if (key === 'biquad') {
+      var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l;
+      topLine = 'Elemento radiante: alambre de cobre Ø ~2 mm · Largo total ~' + fmtBoth(wt);
+      mainSvg = '<polygon points="220,95 310,35 340,95 310,155" fill="none" stroke="#c2410c" stroke-width="6"/>' +
+        '<polygon points="340,95 370,35 460,95 370,155" fill="none" stroke="#c2410c" stroke-width="6"/>' +
+        '<text x="340" y="22" font-size="13" font-weight="700" fill="#111" text-anchor="middle">Lado rombo: ' + fmtBoth(sd) + ' · Centro: sep 2 mm</text>' +
+        '<text x="340" y="182" font-size="12.5" font-weight="700" fill="#111" text-anchor="middle">Ancho total ~' + fmtBoth(2 * sd * Math.SQRT2) + ' · Alto ~' + fmtBoth(sd * Math.SQRT2) + '</text>';
+      midSvg = '<rect x="175" y="12" width="130" height="72" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>' +
+        '<circle cx="240" cy="48" r="5" fill="#fff" stroke="#111" stroke-width="1.5"/>' +
+        '<text x="320" y="34" font-size="12" font-weight="700" fill="#111">Placa: ' + mmN(W) + ' × ' + mmN(Hh) + ' mm</text>' +
+        '<text x="320" y="54" font-size="11.5" fill="#334155">Agujero central Ø 5–6 mm (coaxial)</text>';
+      connSvg = '<line x1="250" y1="48" x2="334" y2="48" stroke="#c2410c" stroke-width="5"/>' +
+        '<line x1="346" y1="48" x2="430" y2="48" stroke="#c2410c" stroke-width="5"/>' +
+        '<text x="340" y="24" font-size="12" font-weight="700" fill="#111" text-anchor="middle">Vivo / Malla · Sep 2 mm</text>' +
+        '<ellipse cx="420" cy="86" rx="30" ry="10" fill="none" stroke="#1e293b" stroke-width="3"/>' +
+        '<text x="458" y="88" font-size="11.5" font-weight="700" fill="#111">Choke: Ø ≈ ' + fmtBoth(chokeD) + '</text>';
+      mountSvg = '<line x1="210" y1="20" x2="210" y2="95" stroke="#64748b" stroke-width="6"/>' +
+        '<line x1="360" y1="35" x2="360" y2="85" stroke="#f59e0b" stroke-width="3"/>' +
+        '<line x1="360" y1="55" x2="440" y2="55" stroke="#c2410c" stroke-width="5"/>' +
+        '<text x="380" y="28" font-size="12" font-weight="700" fill="#111">Separación reflector: ' + fmtBoth(sp) + '</text>';
+      footerNotes = '<b>CONEXIÓN:</b> Vivo a un lado del centro y malla al otro, sin tocarse.<br>' +
+        '<b>ORIENTACIÓN:</b> Cara abierta del rombo apuntando hacia la torre.';
+    } else {
+      var half = 0.47 * l, armD = (half - gap) / 2, qtr = 0.235 * l;
+      topLine = 'Longitud de onda λ = ' + fmtBoth(l) + ' | Media onda λ/2 ≈ ' + fmtBoth(half) + ' | Cuarto onda λ/4 ≈ ' + fmtBoth(qtr);
+      mainSvg = '<line x1="150" y1="92" x2="326" y2="92" stroke="#15803d" stroke-width="6" stroke-linecap="round"/>' +
+        '<line x1="354" y1="92" x2="530" y2="92" stroke="#15803d" stroke-width="6" stroke-linecap="round"/>' +
+        '<text x="238" y="68" font-size="13" font-weight="700" fill="#111" text-anchor="middle">Brazo: ' + fmtBoth(armD) + '</text>' +
+        '<text x="442" y="68" font-size="13" font-weight="700" fill="#111" text-anchor="middle">Brazo: ' + fmtBoth(armD) + '</text>' +
+        '<text x="340" y="122" font-size="12" font-weight="700" fill="#111" text-anchor="middle">Gap: ' + mmN(gap) + ' mm · Total: ' + fmtBoth(half) + '</text>';
+      midSvg = '<text x="340" y="34" font-size="12.5" font-weight="700" fill="#111" text-anchor="middle">Cortar +10 mm de sobra y limar a medida exacta</text>' +
+        '<text x="340" y="56" font-size="12" fill="#334155" text-anchor="middle">Soportes no metálicos · Sellar uniones con cinta autofundente</text>';
+      connSvg = '<ellipse cx="340" cy="68" rx="36" ry="12" fill="none" stroke="#1e293b" stroke-width="3.5"/>' +
+        '<text x="340" y="32" font-size="12.5" font-weight="700" fill="#111" text-anchor="middle">Choke de RF: 3–4 vueltas (Ø ≈ ' + fmtBoth(chokeD) + ')</text>';
+      mountSvg = '<line x1="340" y1="22" x2="340" y2="92" stroke="#64748b" stroke-width="5"/>' +
+        '<text x="340" y="84" font-size="12" font-weight="700" fill="#111" text-anchor="middle">Montar en mástil aislado · Coaxial 50 Ω</text>';
+      footerNotes = '<b>CONEXIÓN:</b> Vivo al centro del elemento activo, malla al lado opuesto.<br>' +
+        '<b>ORIENTACIÓN:</b> Girar en pasos de 5° observando RSRP y SINR.';
+    }
+
+    return '<div style="background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:10px;font-family:Arial,Helvetica,sans-serif;">' +
+      '<svg viewBox="0 0 680 960" width="100%" style="display:block;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;">' +
+        '<rect x="0" y="0" width="680" height="960" fill="#ffffff"/>' +
+        '<text x="340" y="34" font-size="18" font-weight="800" fill="#0f172a" text-anchor="middle">ANTENA LIBRE - GUÍA DE CONSTRUCCIÓN Y MEDIDAS EXACTAS</text>' +
+        '<text x="340" y="58" font-size="16" font-weight="800" fill="#0f172a" text-anchor="middle">' + title + ' (' + f + ' MHz)</text>' +
+        '<text x="340" y="80" font-size="12" fill="#334155" text-anchor="middle">' + topLine + '</text>' +
+        '<line x1="24" y1="92" x2="656" y2="92" stroke="#cbd5e1" stroke-width="1"/>' +
+        '<text x="340" y="114" font-size="13.5" font-weight="800" fill="#0f172a" text-anchor="middle">ELEMENTOS Y COTAS DE FABRICACIÓN</text>' +
+        '<g transform="translate(0,122)">' + mainSvg + '</g>' +
+        '<line x1="24" y1="335" x2="656" y2="335" stroke="#e2e8f0" stroke-width="1"/>' +
+        '<text x="340" y="357" font-size="13.5" font-weight="800" fill="#0f172a" text-anchor="middle">PLANTILLA / RECUENTO DE MEDIDAS</text>' +
+        '<g transform="translate(0,365)">' + midSvg + '</g>' +
+        '<line x1="24" y1="470" x2="656" y2="470" stroke="#e2e8f0" stroke-width="1"/>' +
+        '<text x="340" y="492" font-size="13.5" font-weight="800" fill="#0f172a" text-anchor="middle">ELEMENTO ACTIVO - DETALLE DE CONEXIÓN Y CHOKE</text>' +
+        '<g transform="translate(0,500)">' + connSvg + '</g>' +
+        '<line x1="24" y1="635" x2="656" y2="635" stroke="#e2e8f0" stroke-width="1"/>' +
+        '<text x="340" y="657" font-size="13.5" font-weight="800" fill="#0f172a" text-anchor="middle">MONTAJE Y SOPORTES</text>' +
+        '<g transform="translate(0,665)">' + mountSvg + '</g>' +
+        '<rect x="20" y="785" width="640" height="155" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>' +
+        '<text x="36" y="810" font-size="12.5" font-weight="800" fill="#0f172a">CONEXIÓN, HERRAMIENTAS Y ORIENTACIÓN</text>' +
+        '<text x="36" y="832" font-size="11.5" fill="#1e293b">• Coaxial 50 Ω (RG58 / SMA): vivo a un lado y malla al otro, sin cortocircuito.</text>' +
+        '<text x="36" y="852" font-size="11.5" fill="#1e293b">• Choke de RF: 3–4 vueltas junto al punto de alimentación; sellar con cinta autofundente.</text>' +
+        '<text x="36" y="872" font-size="11.5" fill="#1e293b">• Herramientas: regla/cinta (mm), calibre, lápiz fino, sierra/alicate, lima, soldador y estaño.</text>' +
+        '<text x="36" y="892" font-size="11.5" fill="#1e293b">• Orientación: apuntar hacia la torre y ajustar en pasos de 5° mirando RSRP y SINR.</text>' +
+        '<text x="36" y="920" font-size="11" fill="#475569">Frecuencia activa: ' + f + ' MHz · λ = ' + mmN(l) + ' mm</text>' +
+      '</svg>' +
+      '<div class="muted small" style="margin-top:6px;">' + footerNotes + '</div>' +
+    '</div>';
+  };
+
+  if (typeof AL.plans.png !== 'function') {
     AL.plans.png = function(_, __, cb){ if (cb) cb('ERR: no disponible'); };
-  }
-  var origRender = AL.views && AL.views.ant && AL.views.ant.render;
-  if (origRender && AL.views && AL.views.ant) {
-    AL.views.ant.render = function(){
-      try {
-        origRender.apply(this, arguments);
-      } catch (e) {
-        var box = document.getElementById('v-antenas');
-        if (box) {
-          box.innerHTML = '<div class="card"><h3>Taller de antenas</h3><p class="muted small">Error al renderizar detalle (' + (e && e.message ? e.message : e) + ').</p><button data-act="antBack">Volver al listado</button></div>';
-        }
-      }
-      var sec = document.getElementById('v-antenas');
-      if (sec && sec.classList.contains('active') && sec.innerHTML.trim().length < 20) {
-        var list = (AL.ANT || []).map(function(x){
-          return '<div class="card ac" data-act="ant" data-id="' + x.id + '"><b>' + (x.n && x.n[0] ? x.n[0] : x.id) + '</b></div>';
-        }).join('');
-        sec.innerHTML = '<h2 class="first">Antenas</h2>' + (list || '<div class="card">Módulo de antenas listo.</div>');
-      }
-    };
   }
 })(window.AL);
