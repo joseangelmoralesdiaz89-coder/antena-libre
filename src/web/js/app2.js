@@ -217,36 +217,3 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
   for (var k in c) { if (k === 'thresholds') { for (var t in c.thresholds) AL.CFG.thresholds[t] = c.thresholds[t]; } else AL.CFG[k] = c[k]; }
 }).catch(function () {}).then(function () { AL.towers.load(AL.CFG.towerFiles || [], boot); });
 })(window.AL);
-
-;(function(AL){
-  if (!AL) return;
-  AL.plans = AL.plans || {};
-  function mmN(x){ return x < 100 ? x.toFixed(1) : String(Math.round(x)); }
-  function cmN(x){ return (x / 10).toFixed(2).replace(/\.?0+$/, ''); }
-  function fmtB(x){ return cmN(x) + ' cm (' + mmN(x) + ' mm)'; }
-
-  AL.plans.sheet = function(id, freq){
-    var key = id || 'gp';
-    var f = Number(freq) || 1842.5;
-    var l = 299792.458 / f;
-    var gap = 0.02 * l;
-    var chokeD = l / 3;
-    var half = 0.47 * l;
-    var arm = (half - gap) / 2;
-    var qtr = 0.235 * l;
-
-    return '<svg viewBox="0 0 340 132" class="ant" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:8px;">' +
-      '<text x="170" y="15" fill="#94a3b8" font-size="9" text-anchor="middle">' + key.toUpperCase() + ' · ' + f + ' MHz · λ = ' + mmN(l) + ' mm</text>' +
-      '<line x1="35" y1="62" x2="164" y2="62" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/>' +
-      '<line x1="176" y1="62" x2="305" y2="62" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/>' +
-      '<text x="100" y="45" fill="#f59e0b" font-size="9" text-anchor="middle">' + fmtB(arm) + '</text>' +
-      '<text x="240" y="45" fill="#f59e0b" font-size="9" text-anchor="middle">' + fmtB(arm) + '</text>' +
-      '<text x="170" y="92" fill="#e2e8f0" font-size="9" text-anchor="middle">λ/2 ≈ ' + fmtB(half) + ' · λ/4 ≈ ' + fmtB(qtr) + '</text>' +
-      '<text x="170" y="110" fill="#38bdf8" font-size="9" text-anchor="middle">Gap ' + mmN(gap) + ' mm · Choke Ø ≈ ' + fmtB(chokeD) + '</text>' +
-      '</svg>';
-  };
-
-  if (typeof AL.plans.png !== 'function') {
-    AL.plans.png = function(_, __, cb){ if (cb) cb('ERR: no disponible'); };
-  }
-})(window.AL);

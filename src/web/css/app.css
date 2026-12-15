@@ -80,16 +80,3 @@ input[type=range]{width:100%;accent-color:#22c55e}
 .plansvg.zoom{overflow:auto;max-height:78vh}.plansvg.zoom svg{width:1150px;max-width:none}
 .cr2{display:grid;grid-template-columns:70px 70px 1fr 74px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.cr2 button{padding:6px 4px;font-size:12px}
 .twn{font-size:18px;opacity:.85;text-shadow:0 0 4px #000}
-
-/* Mejora visual de láminas técnicas y guías */
-svg.plan {
-  width: 100% !important;
-  height: auto !important;
-  border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.35);
-  background: #faf7f2;
-}
-#tallerBody .card, #planBox {
-  padding: 12px !important;
-}
-
