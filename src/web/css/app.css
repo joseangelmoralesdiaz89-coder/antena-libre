@@ -92,3 +92,5 @@ svg.plan {
 #tallerBody .card, #planBox {
   padding: 12px !important;
 }
+
+#tallerBody, #planBox { display: block !important; visibility: visible !important; opacity: 1 !important; min-height: 180px; }
