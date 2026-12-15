@@ -218,69 +218,84 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
 }).catch(function () {}).then(function () { AL.towers.load(AL.CFG.towerFiles || [], boot); });
 })(window.AL);
 
-
 ;(function(){
-  const ITEMS = [
-    { id: "dipolo", nombre: "Dipolo 1/2 λ", banda: "900–2400 MHz", ganancia: "2.15 dBi", imp: "50–75 Ω", pasos: "1. Corta dos tramos iguales de cobre/aluminio. 2. Separa el centro 4–8 mm. 3. Conecta vivo a un lado y malla al otro." },
-    { id: "gp", nombre: "Ground Plane (GP)", banda: "900–2400 MHz", ganancia: "2–5 dBi", imp: "50 Ω", pasos: "1. Monta el elemento vertical al centro de la base. 2. Coloca radiales o plano metálico. 3. Suelda vivo al vertical y malla a masa." },
-    { id: "yagi3", nombre: "Yagi 3 elementos", banda: "1800–2400 MHz", ganancia: "7–9 dBi", imp: "50 Ω", pasos: "1. Fija reflector atrás, dipolo al centro y director al frente. 2. Respeta distancias sobre el boom. 3. Aísla el dipolo del boom." },
-    { id: "yagi5", nombre: "Yagi 5 elementos", banda: "1800–2400 MHz", ganancia: "9–12 dBi", imp: "50 Ω", pasos: "1. Ubica reflector y dipolo alimentado. 2. Monta los 3 directores en orden. 3. Orienta hacia el sector de señal." },
-    { id: "corner", nombre: "Reflector Esquina", banda: "1800–2400 MHz", ganancia: "8–11 dBi", imp: "50 Ω", pasos: "1. Forma dos láminas reflectoras en ángulo. 2. Coloca el dipolo frente al vértice. 3. Ajusta distancia al vértice." },
-    { id: "biquad", nombre: "BiQuad / Doble Rombo", banda: "2400 MHz", ganancia: "10–12 dBi", imp: "50 Ω", pasos: "1. Dobla alambre en dos rombos de 1/4 λ. 2. Monta sobre placa reflectora. 3. Alimenta el centro con coaxial de 50 Ω." },
-    { id: "cantenna", nombre: "Cantenna", banda: "2400 MHz", ganancia: "9–12 dBi", imp: "50 Ω", pasos: "1. Usa cilindro metálico limpio sin rebabas. 2. Inserta sonda vertical a distancia calculada del fondo. 3. Sella y protege de humedad." },
-    { id: "dish", nombre: "Parabólica / Offset", banda: "1800–2400 MHz", ganancia: "14–20 dBi", imp: "50 Ω", pasos: "1. Centra el alimentador en el punto focal. 2. Alinea el plato hacia la torre/señal. 3. Verifica pérdida de cable." }
+  const ANTS = [
+    { id: "dipolo", n: "Dipolo 1/2 λ", b: "900–2400 MHz", g: "2.15 dBi", z: "50–75 Ω", p: "1. Corta 2 elementos iguales. 2. Separa el centro 4–8 mm. 3. Une vivo a un lado y malla al otro." },
+    { id: "gp", n: "Ground Plane (GP)", b: "900–2400 MHz", g: "2–5 dBi", z: "50 Ω", p: "1. Monta el elemento vertical al centro. 2. Coloca radiales o plano metálico. 3. Suelda vivo al vertical y malla a masa." },
+    { id: "yagi3", n: "Yagi 3 elementos", b: "1800–2400 MHz", g: "7–9 dBi", z: "50 Ω", p: "1. Coloca reflector, dipolo y director en el boom. 2. Respeta separaciones. 3. Aísla el dipolo." },
+    { id: "yagi5", n: "Yagi 5 elementos", b: "1800–2400 MHz", g: "9–12 dBi", z: "50 Ω", p: "1. Monta reflector y dipolo alimentado. 2. Añade los 3 directores. 3. Orienta hacia la torre." },
+    { id: "corner", n: "Reflector Esquina", b: "1800–2400 MHz", g: "8–11 dBi", z: "50 Ω", p: "1. Une dos láminas reflectoras en ángulo. 2. Ubica el dipolo al frente. 3. Ajusta distancia focal." },
+    { id: "biquad", n: "BiQuad / Doble Rombo", b: "2400 MHz", g: "10–12 dBi", z: "50 Ω", p: "1. Forma dos rombos de 1/4 λ. 2. Monta sobre reflector. 3. Conecta coaxial de 50 Ω." },
+    { id: "cantenna", n: "Cantenna", b: "2400 MHz", g: "9–12 dBi", z: "50 Ω", p: "1. Usa cilindro metálico limpio. 2. Inserta sonda vertical a medida calculada. 3. Sella contra humedad." },
+    { id: "dish", n: "Parabólica / Offset", b: "1800–2400 MHz", g: "14–20 dBi", z: "50 Ω", p: "1. Centra el alimentador en el foco. 2. Apunta el reflector. 3. Revisa cable de baja pérdida." }
   ];
 
-  function drawSheet(el){
-    if (!el || el.dataset.libreInjected === "1") return;
-    el.dataset.libreInjected = "1";
-    el.innerHTML = `
-      <div style="padding:12px;color:#e2e8f0;font-family:sans-serif;">
-        <h3 style="margin:0 0 6px 0;font-size:17px;">Antenas y Planos Técnicos</h3>
+  function buildUI(box){
+    box.innerHTML = `
+      <div id="al_panel_forzado" style="padding:12px;color:#f1f5f9;background:#0b1220;border-radius:10px;margin:8px;">
+        <div style="font-weight:700;font-size:16px;margin-bottom:8px;">Antenas y Planos Técnicos</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-          ${ITEMS.map((it, i) => `<button type="button" data-idx="${i}" style="padding:6px 10px;border-radius:6px;border:1px solid #334155;background:${i===0?'#1d4ed8':'#0f172a'};color:#fff;font-size:12px;">${it.nombre}</button>`).join("")}
+          ${ANTS.map((a,i)=>`<button type="button" data-i="${i}" style="padding:6px 10px;border-radius:6px;border:1px solid #334155;background:${i===0?'#2563eb':'#1e293b'};color:#fff;font-size:12px;">${a.n}</button>`).join("")}
         </div>
-        <div id="libreCard" style="border:1px solid #334155;border-radius:10px;padding:12px;background:#0b1220;">
-          <div id="libreTitle" style="font-weight:700;font-size:15px;">${ITEMS[0].nombre}</div>
-          <div id="libreSpec" style="font-size:12px;color:#38bdf8;margin:4px 0 8px 0;">${ITEMS[0].banda} · ${ITEMS[0].imp} · ${ITEMS[0].ganancia}</div>
-          <svg viewBox="0 0 360 115" width="100%" style="background:#050811;border-radius:8px;margin-bottom:8px;display:block;">
-            <line x1="30" y1="50" x2="170" y2="50" stroke="#f97316" stroke-width="4"/>
-            <line x1="190" y1="50" x2="330" y2="50" stroke="#f97316" stroke-width="4"/>
-            <line x1="176" y1="50" x2="176" y2="98" stroke="#38bdf8" stroke-width="2.5"/>
-            <line x1="184" y1="50" x2="184" y2="98" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/>
-            <text x="180" y="22" text-anchor="middle" font-size="11" fill="#cbd5e1">Lámina técnica · Gap 4-8 mm · 50 Ω</text>
+        <div style="border:1px solid #334155;border-radius:8px;padding:10px;background:#060a13;">
+          <div id="al_t" style="font-weight:700;font-size:14px;">${ANTS[0].n}</div>
+          <div id="al_s" style="font-size:12px;color:#38bdf8;margin:4px 0 8px 0;">${ANTS[0].b} · ${ANTS[0].z} · ${ANTS[0].g}</div>
+          <svg viewBox="0 0 360 110" width="100%" style="background:#02040a;border-radius:6px;margin-bottom:8px;display:block;">
+            <line x1="30" y1="48" x2="170" y2="48" stroke="#f97316" stroke-width="4"/>
+            <line x1="190" y1="48" x2="330" y2="48" stroke="#f97316" stroke-width="4"/>
+            <line x1="176" y1="48" x2="176" y2="95" stroke="#38bdf8" stroke-width="2.5"/>
+            <line x1="184" y1="48" x2="184" y2="95" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/>
+            <text x="180" y="20" text-anchor="middle" font-size="11" fill="#e2e8f0">Lámina técnica · Gap 4-8 mm · 50 Ω</text>
           </svg>
-          <div id="libreSteps" style="font-size:13px;line-height:1.45;color:#e2e8f0;">${ITEMS[0].pasos}</div>
+          <div id="al_p" style="font-size:13px;line-height:1.45;">${ANTS[0].p}</div>
         </div>
       </div>`;
-    const btns = Array.from(el.querySelectorAll("button[data-idx]"));
-    btns.forEach(b => {
-      b.addEventListener("click", () => {
-        const idx = Number(b.getAttribute("data-idx")) || 0;
-        const it = ITEMS[idx];
-        btns.forEach((x, j) => x.style.background = (j === idx ? "#1d4ed8" : "#0f172a"));
-        el.querySelector("#libreTitle").textContent = it.nombre;
-        el.querySelector("#libreSpec").textContent = `${it.banda} · ${it.imp} · ${it.ganancia}`;
-        el.querySelector("#libreSteps").textContent = it.pasos;
-      });
-    });
+    const bs = box.querySelectorAll("button[data-i]");
+    bs.forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.getAttribute("data-i")) || 0;
+      const item = ANTS[idx];
+      bs.forEach((x,j)=>x.style.background = j===idx ? "#2563eb" : "#1e293b");
+      box.querySelector("#al_t").textContent = item.n;
+      box.querySelector("#al_s").textContent = `${item.b} · ${item.z} · ${item.g}`;
+      box.querySelector("#al_p").textContent = item.p;
+    }));
   }
 
-  function scan(){
-    const candidates = Array.from(document.querySelectorAll("section, main, div")).filter(node => {
-      if (node.closest("nav, footer, .bottom-nav, .tab-bar, [role='tablist']")) return false;
-      const r = node.getBoundingClientRect();
-      if (r.width < 200 || r.height < 220) return false;
-      const st = getComputedStyle(node);
-      if (st.display === "none" || st.visibility === "hidden") return false;
-      const idOrCls = ((node.id || "") + " " + (node.className || "")).toLowerCase();
-      return idOrCls.includes("antena") || idOrCls.includes("taller") || idOrCls.includes("plan");
+  function injectIfAntenasActive(){
+    const antTabActive = Array.from(document.querySelectorAll("button, a, div, span")).some(el => {
+      const txt = (el.textContent || "").trim();
+      if (txt !== "Antenas") return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < 30 || r.height < 20 || r.top < window.innerHeight * 0.7) return false;
+      return el.classList.contains("active") || el.getAttribute("aria-selected") === "true" ||
+             (el.parentElement && el.parentElement.classList.contains("active")) ||
+             Array.from(el.querySelectorAll("*")).some(c => getComputedStyle(c).backgroundColor !== "rgba(0, 0, 0, 0)");
     });
-    candidates.forEach(node => {
-      if (node.innerText.trim().length < 20) drawSheet(node);
+
+    if (!antTabActive) return;
+
+    const nav = document.querySelector("nav, footer, .bottom-nav, .nav, .tabs");
+    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight - 60;
+    const header = document.querySelector("header, .topbar, .app-header");
+    const topMin = header ? header.getBoundingClientRect().bottom : 50;
+
+    let target = Array.from(document.querySelectorAll("main, section, div")).find(el => {
+      if (el.closest("nav, footer, header, .bottom-nav")) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < window.innerWidth * 0.8) return false;
+      if (r.top < topMin - 5 || r.bottom > navTop + 10) return false;
+      if (r.height < window.innerHeight * 0.45) return false;
+      return true;
     });
+
+    if (target && !target.querySelector("#al_panel_forzado")) {
+      buildUI(target);
+    }
   }
 
-  document.addEventListener("click", () => setTimeout(scan, 120));
-  setInterval(scan, 1000);
+  document.addEventListener("click", () => {
+    setTimeout(injectIfAntenasActive, 80);
+    setTimeout(injectIfAntenasActive, 300);
+  });
+  setInterval(injectIfAntenasActive, 1000);
 })();
