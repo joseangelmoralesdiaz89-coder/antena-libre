@@ -225,71 +225,40 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
   function cmN(x){ return (x / 10).toFixed(2).replace(/\.?0+$/, ''); }
   function fmtB(x){ return cmN(x) + ' cm (' + mmN(x) + ' mm)'; }
 
-  AL.plans.sheet = function(id, freq, opts){
+  var PLAN_IMGS = {
+    yagi5: 'img/plano_yagi5.jpg',
+    gp: 'img/plano_gp.jpg',
+    biquad: 'img/plano_biquad.jpg'
+  };
+
+  function svgFallback(id, freq){
     var key = id || 'gp';
     var f = Number(freq) || 1842.5;
-    var o = opts || {};
     var l = 299792.458 / f;
     var gap = 0.02 * l;
     var chokeD = l / 3;
-    var inner = '';
+    var half = 0.47 * l;
+    var arm = (half - gap) / 2;
+    return '<svg viewBox="0 0 340 130" class="ant" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:8px;">' +
+      '<text x="170" y="16" fill="#94a3b8" font-size="9" text-anchor="middle">' + key.toUpperCase() + ' · ' + f + ' MHz · λ = ' + mmN(l) + ' mm</text>' +
+      '<line x1="35" y1="68" x2="164" y2="68" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/>' +
+      '<line x1="176" y1="68" x2="305" y2="68" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/>' +
+      '<text x="100" y="52" fill="#f59e0b" font-size="9" text-anchor="middle">' + fmtB(arm) + '</text>' +
+      '<text x="240" y="52" fill="#f59e0b" font-size="9" text-anchor="middle">' + fmtB(arm) + '</text>' +
+      '<text x="170" y="102" fill="#cbd5e1" font-size="9" text-anchor="middle">Gap ' + mmN(gap) + ' mm · Choke Ø ≈ ' + fmtB(chokeD) + '</text>' +
+      '</svg>';
+  }
 
-    if (key === 'gp') {
-      var rad = 0.235 * l, ra = 0.25 * l;
-      inner += '<text x="170" y="14" fill="#94a3b8" font-size="9" text-anchor="middle">GROUND PLANE · ' + f + ' MHz · λ = ' + mmN(l) + ' mm</text>';
-      inner += '<line x1="170" y1="26" x2="170" y2="105" stroke="#22c55e" stroke-width="5" stroke-linecap="round"/>';
-      inner += '<line x1="170" y1="105" x2="100" y2="152" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>';
-      inner += '<line x1="170" y1="105" x2="240" y2="152" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>';
-      inner += '<circle cx="170" cy="105" r="4" fill="#f97316"/>';
-      inner += '<line x1="194" y1="26" x2="194" y2="105" stroke="#f59e0b"/>';
-      inner += '<text x="200" y="68" fill="#f59e0b" font-size="9" text-anchor="start">Rad ' + fmtB(rad) + '</text>';
-      inner += '<line x1="100" y1="168" x2="170" y2="168" stroke="#f59e0b"/>';
-      inner += '<text x="135" y="164" fill="#f59e0b" font-size="9" text-anchor="middle">Radial ' + fmtB(ra) + ' (45°)</text>';
-      inner += '<text x="170" y="186" fill="#cbd5e1" font-size="9" text-anchor="middle">Choke: 3–4 vueltas Ø ≈ ' + fmtB(chokeD) + ' · Coaxial 50 Ω</text>';
-      return '<svg viewBox="0 0 340 196" class="ant" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:8px;">' + inner + '</svg>';
+  AL.plans.sheet = function(id, freq){
+    var key = id || 'gp';
+    var f = Number(freq) || 1842.5;
+    var fb = svgFallback(key, f);
+    if (PLAN_IMGS[key]) {
+      return '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px;">' +
+        '<img src="' + PLAN_IMGS[key] + '" alt="' + key + '" style="width:100%;height:auto;display:block;border-radius:6px;" onerror="this.parentNode.innerHTML=unescape('' + escape(fb) + '')">' +
+        '</div>';
     }
-
-    if (key === 'yagi3' || key === 'yagi5') {
-      var Y = (AL.YAGIS && AL.YAGIS[key]) || (key === 'yagi5'
-        ? { L: [0.50, 0.458, 0.435, 0.425, 0.415], X: [0, 0.18, 0.34, 0.56, 0.82] }
-        : { L: [0.495, 0.458, 0.432], X: [0, 0.20, 0.45] });
-      var boom = Y.X[Y.X.length - 1] * l, sx = 270 / (boom || 1), mx = Math.max.apply(null, Y.L) * l, sy = 76 / (mx || 1);
-      inner += '<text x="170" y="13" fill="#94a3b8" font-size="9" text-anchor="middle">' + key.toUpperCase() + ' · ' + f + ' MHz · Boom ' + fmtB(boom) + '</text>';
-      inner += '<line x1="30" y1="92" x2="' + (30 + boom * sx).toFixed(1) + '" y2="92" stroke="#94a3b8" stroke-width="4"/>';
-      Y.L.forEach(function(L_, i){
-        var x = 30 + Y.X[i] * l * sx, len = L_ * l, nm = i === 0 ? 'R' : (i === 1 ? 'D' : 'd' + (i - 1));
-        var col = i === 0 ? '#f97316' : (i === 1 ? '#22c55e' : '#3b82f6');
-        var h2 = len * sy / 2;
-        inner += '<line x1="' + x.toFixed(1) + '" y1="' + (92 - h2).toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + (92 + h2).toFixed(1) + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/>';
-        inner += '<text x="' + x.toFixed(1) + '" y="148" fill="' + col + '" font-size="9" text-anchor="middle">' + nm + '</text>';
-        inner += '<text x="' + x.toFixed(1) + '" y="159" fill="' + col + '" font-size="9" text-anchor="middle">' + mmN(len) + ' mm</text>';
-        if (i > 0) {
-          var px = 30 + Y.X[i - 1] * l * sx;
-          inner += '<line x1="' + px.toFixed(1) + '" y1="176" x2="' + x.toFixed(1) + '" y2="176" stroke="#f59e0b"/>';
-          inner += '<text x="' + ((px + x) / 2).toFixed(1) + '" y="172" fill="#f59e0b" font-size="9" text-anchor="middle">' + mmN((Y.X[i] - Y.X[i - 1]) * l) + '</text>';
-        }
-      });
-      return '<svg viewBox="0 0 340 192" class="ant" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:8px;">' + inner + '</svg>';
-    }
-
-    if (key === 'biquad') {
-      var sd = 0.249 * l, sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l;
-      inner += '<text x="170" y="14" fill="#94a3b8" font-size="9" text-anchor="middle">BIQUAD · ' + f + ' MHz · Lado ' + fmtB(sd) + '</text>';
-      inner += '<polygon points="85,85 130,45 170,85 130,125" fill="none" stroke="#f97316" stroke-width="3.5"/>';
-      inner += '<polygon points="170,85 210,45 255,85 210,125" fill="none" stroke="#f97316" stroke-width="3.5"/>';
-      inner += '<text x="170" y="148" fill="#f59e0b" font-size="9" text-anchor="middle">Sep. reflector ' + fmtB(sp) + ' · Placa ' + mmN(W) + '×' + mmN(Hh) + ' mm</text>';
-      inner += '<text x="170" y="164" fill="#cbd5e1" font-size="9" text-anchor="middle">Centro gap 2 mm · Choke Ø ≈ ' + fmtB(chokeD) + '</text>';
-      return '<svg viewBox="0 0 340 178" class="ant" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:8px;">' + inner + '</svg>';
-    }
-
-    var half = 0.47 * l, arm = (half - gap) / 2;
-    inner += '<text x="170" y="14" fill="#94a3b8" font-size="9" text-anchor="middle">' + key.toUpperCase() + ' · ' + f + ' MHz · λ = ' + mmN(l) + ' mm</text>';
-    inner += '<line x1="35" y1="78" x2="164" y2="78" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/>';
-    inner += '<line x1="176" y1="78" x2="305" y2="78" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round"/>';
-    inner += '<text x="100" y="60" fill="#f59e0b" font-size="9" text-anchor="middle">' + fmtB(arm) + '</text>';
-    inner += '<text x="240" y="60" fill="#f59e0b" font-size="9" text-anchor="middle">' + fmtB(arm) + '</text>';
-    inner += '<text x="170" y="106" fill="#cbd5e1" font-size="9" text-anchor="middle">Gap ' + mmN(gap) + ' mm · Total ' + fmtB(half) + ' · Choke Ø ≈ ' + fmtB(chokeD) + '</text>';
-    return '<svg viewBox="0 0 340 124" class="ant" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:8px;">' + inner + '</svg>';
+    return fb;
   };
 
   if (typeof AL.plans.png !== 'function') {
