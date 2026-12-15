@@ -77,12 +77,12 @@ function shop(id, f, o) {
     svg = wrap(190, s4);
     cut.push([tr('Placas reflectoras', 'Reflector plates'), 2, mm(W) + ' × ' + mm(H), tr('Chapa o malla con huecos ≤ ' + mm(0.1 * l), 'Sheet or mesh with gaps ≤ ' + mm(0.1 * l))], [tr('Brazos del dipolo', 'Dipole arms'), 2, mm((dip - 0.02 * l) / 2 + 10), tr('Limar hasta ' + mm((dip - 0.02 * l) / 2), 'File down to ' + mm((dip - 0.02 * l) / 2))], [tr('Soporte aislante del dipolo', 'Dipole insulating support'), 1, mm(0.02 * l + 60), '']);
   } else if (id === 'biquad') {
-    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l;
-    S.push(st(tr('Mide y marca el alambre', 'Measure and mark the wire'), tr('1) Endereza el alambre de cobre (ruédalo con una tabla).<br>2) Corta ' + mm(wt + 20) + '.<br>3) Marca desde un extremo cada <b>' + mm(sd) + '</b> (8 tramos iguales); deja 4 mm libres en cada punta.', '1) Straighten the copper wire (roll it with a board).<br>2) Cut ' + mm(wt + 20) + '.<br>3) From one end mark every <b>' + mm(sd) + '</b> (8 equal runs); leave 4 mm free at each tip.'), tr('Las 8 marcas están a la misma distancia (±0.5 mm).', 'All 8 marks are equally spaced (±0.5 mm).')));
-    S.push(st(tr('Dobla los dos rombos', 'Bend the two diamonds'), tr('1) Haz una plantilla de cartón: un cuadrado de ' + mm(sd) + ' de lado.<br>2) Dobla 90° en cada marca con alicate, apoyando el alambre en la plantilla.<br>3) La figura final son 2 rombos que se tocan en el centro; los dos extremos del alambre terminan en el centro separados <b>2 mm</b> (¡no deben tocarse!).', '1) Make a cardboard template: a square with ' + mm(sd) + ' sides.<br>2) Bend 90° at each mark with pliers, resting the wire on the template.<br>3) The final shape is 2 diamonds touching at the center; the two wire ends finish at the center <b>2 mm</b> apart (they must not touch!).'), tr('Ancho total ' + mm(2 * sd * Math.SQRT2) + ' y alto ' + mm(sd * Math.SQRT2) + ' (mide con regla).', 'Total width ' + mm(2 * sd * Math.SQRT2) + ' and height ' + mm(sd * Math.SQRT2) + ' (measure with a ruler).')));
-    S.push(st(tr('Prepara el reflector', 'Prepare the reflector'), tr('1) Recorta la placa ' + mm(W) + ' × ' + mm(Hh) + ' (o el disco Ø ' + mm(disc) + ').<br>2) Haz un agujero central de Ø 5.5 mm (para RG58) y lima los bordes.<br>3) Si usas cartón, cúbrelo con papel de aluminio grueso bien pegado, sin arrugas.', '1) Cut the plate ' + mm(W) + ' × ' + mm(Hh) + ' (or the disc Ø ' + mm(disc) + ').<br>2) Drill a Ø 5.5 mm center hole (for RG58) and file the edges.<br>3) If using cardboard, cover it with thick foil well glued, no wrinkles.'), tr('El agujero queda en el centro exacto.', 'The hole is at the exact center.')));
-    S.push(st(tr('Soportes y separación', 'Standoffs and spacing'), tr('1) Corta 2–4 soportes NO metálicos de <b>' + mm(sp) + '</b>.<br>2) Pégalos al reflector (epoxi o silicona) y fija el alambre a su otro extremo en puntos simétricos (vértices superior e inferior de cada rombo).<br>3) Comprueba con regla que todo el alambre queda a ' + mm(sp) + ' del reflector.', '1) Cut 2–4 NON-metal standoffs of <b>' + mm(sp) + '</b>.<br>2) Glue them to the reflector (epoxy or silicone) and fix the wire to their other end at symmetric points (top and bottom vertices of each diamond).<br>3) Check with a ruler that all the wire sits ' + mm(sp) + ' from the reflector.'), tr('Elemento paralelo al reflector en todos los puntos.', 'Element parallel to the reflector at every point.')));
-    S.push(st(tr('Conecta el coaxial', 'Connect the coax'), tr('1) Pasa el coaxial por el agujero desde atrás.<br>2) Suelda el vivo (centro) a una de las puntas del centro y la malla a la otra.<br>3) Comprueba con el multímetro: sin continuidad entre las dos puntas.', '1) Pass the coax through the hole from the back.<br>2) Solder the center conductor to one of the center tips and the shield to the other.<br>3) Check with the multimeter: no continuity between the two tips.'), tr('Las dos puntas están separadas 2 mm.', 'The two tips are 2 mm apart.')));
+    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l, BQ = [];
+    BQ.push(st(tr('Mide y marca el alambre', 'Measure and mark the wire'), tr('1) Endereza el alambre de cobre (ruédalo con una tabla).<br>2) Corta ' + mm(wt + 20) + '.<br>3) Marca desde un extremo cada <b>' + mm(sd) + '</b> (8 tramos iguales); deja 4 mm libres en cada punta.', '1) Straighten the copper wire (roll it with a board).<br>2) Cut ' + mm(wt + 20) + '.<br>3) From one end mark every <b>' + mm(sd) + '</b> (8 equal runs); leave 4 mm free at each tip.'), tr('Las 8 marcas están a la misma distancia (±0.5 mm).', 'All 8 marks are equally spaced (±0.5 mm).')));
+    BQ.push(st(tr('Dobla los dos rombos', 'Bend the two diamonds'), tr('1) Haz una plantilla de cartón: un cuadrado de ' + mm(sd) + ' de lado.<br>2) Dobla 90° en cada marca con alicate, apoyando el alambre en la plantilla.<br>3) La figura final son 2 rombos que se tocan en el centro; los dos extremos del alambre terminan en el centro separados <b>2 mm</b> (¡no deben tocarse!).', '1) Make a cardboard template: a square with ' + mm(sd) + ' sides.<br>2) Bend 90° at each mark with pliers, resting the wire on the template.<br>3) The final shape is 2 diamonds touching at the center; the two wire ends finish at the center <b>2 mm</b> apart (they must not touch!).'), tr('Ancho total ' + mm(2 * sd * Math.SQRT2) + ' y alto ' + mm(sd * Math.SQRT2) + ' (mide con regla).', 'Total width ' + mm(2 * sd * Math.SQRT2) + ' and height ' + mm(sd * Math.SQRT2) + ' (measure with a ruler).')));
+    BQ.push(st(tr('Prepara el reflector', 'Prepare the reflector'), tr('1) Recorta la placa ' + mm(W) + ' × ' + mm(Hh) + ' (o el disco Ø ' + mm(disc) + ').<br>2) Haz un agujero central de Ø 5.5 mm (para RG58) y lima los bordes.<br>3) Si usas cartón, cúbrelo con papel de aluminio grueso bien pegado, sin arrugas.', '1) Cut the plate ' + mm(W) + ' × ' + mm(Hh) + ' (or the disc Ø ' + mm(disc) + ').<br>2) Drill a Ø 5.5 mm center hole (for RG58) and file the edges.<br>3) If using cardboard, cover it with thick foil well glued, no wrinkles.'), tr('El agujero queda en el centro exacto.', 'The hole is at the exact center.')));
+    BQ.push(st(tr('Soportes y separación', 'Standoffs and spacing'), tr('1) Corta 2–4 soportes NO metálicos de <b>' + mm(sp) + '</b>.<br>2) Pégalos al reflector (epoxi o silicona) y fija el alambre a su otro extremo en puntos simétricos (vértices superior e inferior de cada rombo).<br>3) Comprueba con regla que todo el alambre queda a ' + mm(sp) + ' del reflector.', '1) Cut 2–4 NON-metal standoffs of <b>' + mm(sp) + '</b>.<br>2) Glue them to the reflector (epoxy or silicone) and fix the wire to their other end at symmetric points (top and bottom vertices of each diamond).<br>3) Check with a ruler that all the wire sits ' + mm(sp) + ' from the reflector.'), tr('Elemento paralelo al reflector en todos los puntos.', 'Element parallel to the reflector at every point.')));
+    BQ.push(st(tr('Conecta el coaxial', 'Connect the coax'), tr('1) Pasa el coaxial por el agujero desde atrás.<br>2) Suelda el vivo (centro) a una de las puntas del centro y la malla a la otra.<br>3) Comprueba con el multímetro: sin continuidad entre las dos puntas.', '1) Pass the coax through the hole from the back.<br>2) Solder the center conductor to one of the center tips and the shield to the other.<br>3) Check with the multimeter: no continuity between the two tips.'), tr('Las dos puntas están separadas 2 mm.', 'The two tips are 2 mm apart.')));
   } else if (id === 'cantenna') {
     var D = canD(l, o), lc = 1.706 * D, lg = l / Math.sqrt(1 - (l / lc) * (l / lc)), Lc = 0.75 * lg, Pp = lg / 4, pr = l / 4, k5 = 250 / Lc, s5 = '';
     s5 += '<rect x="40" y="50" width="' + (Lc * k5) + '" height="80" rx="4" fill="rgba(59,130,246,.12)" stroke="#3b82f6" stroke-width="3"/><line x1="' + (40 + Pp * k5) + '" y1="130" x2="' + (40 + Pp * k5) + '" y2="' + (130 - pr * k5 * 0.9 > 52 ? 130 - pr * k5 * 0.9 : 52) + '" stroke="#22c55e" stroke-width="3"/><circle cx="' + (40 + Pp * k5) + '" cy="134" r="3" fill="#f97316"/>';
@@ -131,8 +131,8 @@ function specific(id, f, o, l, rod) {
     S.push(st(tr('Únelas a 90°', 'Join them at 90°'), tr('1) Une los lados H con una escuadra exacta de 90°.<br>2) Tornillos o remaches cada 10–15 cm; la unión debe hacer contacto eléctrico.<br>3) Marca el vértice y mide ' + mm(S_) + ' hacia afuera sobre la bisectriz.', '1) Join the H sides with an exact 90° square.<br>2) Screws or rivets every 10–15 cm; the seam must make electrical contact.<br>3) Mark the vertex and measure ' + mm(S_) + ' outward along the bisector.'), tr('Con la escuadra entre placas no pasa luz.', 'No light passes under the square between plates.')));
     S.push(st(tr('Coloca el dipolo', 'Place the dipole'), tr('1) Dipolo: dos brazos de ' + mm((dip - gap) / 2) + ' con separación ' + mm(gap) + ' (como el dipolo de media onda).<br>2) Móntalo VERTICAL, paralelo al vértice, a ' + mm(S_) + ', centrado en altura (' + mm(H / 2) + ').<br>3) Saca el coaxial por detrás con el choke.', '1) Dipole: two arms of ' + mm((dip - gap) / 2) + ' with gap ' + mm(gap) + ' (like the half-wave dipole).<br>2) Mount it VERTICAL, parallel to the vertex, at ' + mm(S_) + ', centered in height (' + mm(H / 2) + ').<br>3) Run the coax out the back with the choke.'), tr('La distancia dipolo–vértice es ' + mm(S_) + ' arriba y abajo.', 'Dipole–vertex distance is ' + mm(S_) + ' at top and bottom.')));
   } else if (id === 'biquad') {
-    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l;
-    S.push(st(tr('Mide y marca el alambre', 'Measure and mark the wire'), tr('1) Endereza el alambre de cobre (ruédalo con una tabla).<br>2) Corta ' + mm(wt + 20) + '.<br>3) Marca desde un extremo cada <b>' + mm(sd) + '</b> (8 tramos iguales); deja 4 mm libres en cada punta.', '1) Straighten the copper wire (roll it with a board).<br>2) Cut ' + mm(wt + 20) + '.<br>3) From one end mark every <b>' + mm(sd) + '</b> (8 equal runs); leave 4 mm free at each tip.'), tr('Las 8 marcas están a la misma distancia (±0.5 mm).', 'All 8 marks are equally spaced (±0.5 mm).')));
+    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l, BQ = [];
+    BQ.push(st(tr('Mide y marca el alambre', 'Measure and mark the wire'), tr('1) Endereza el alambre de cobre (ruédalo con una tabla).<br>2) Corta ' + mm(wt + 20) + '.<br>3) Marca desde un extremo cada <b>' + mm(sd) + '</b> (8 tramos iguales); deja 4 mm libres en cada punta.', '1) Straighten the copper wire (roll it with a board).<br>2) Cut ' + mm(wt + 20) + '.<br>3) From one end mark every <b>' + mm(sd) + '</b> (8 equal runs); leave 4 mm free at each tip.'), tr('Las 8 marcas están a la misma distancia (±0.5 mm).', 'All 8 marks are equally spaced (±0.5 mm).')));
     S.push(st(tr('Dobla los dos rombos', 'Bend the two diamonds'), tr('1) Haz una plantilla de cartón: un cuadrado de ' + mm(sd) + ' de lado.<br>2) Dobla 90° en cada marca con alicate, apoyando el alambre en la plantilla.<br>3) La figura final son 2 rombos que se tocan en el centro; los dos extremos del alambre terminan en el centro separados <b>2 mm</b> (¡no deben tocarse!).', '1) Make a cardboard template: a square with ' + mm(sd) + ' sides.<br>2) Bend 90° at each mark with pliers, resting the wire on the template.<br>3) The final shape is 2 diamonds touching at the center; the two wire ends finish at the center <b>2 mm</b> apart (they must not touch!).'), tr('Ancho total ' + mm(2 * sd * Math.SQRT2) + ' y alto ' + mm(sd * Math.SQRT2) + ' (mide con regla).', 'Total width ' + mm(2 * sd * Math.SQRT2) + ' and height ' + mm(sd * Math.SQRT2) + ' (measure with a ruler).')));
     S.push(st(tr('Prepara el reflector', 'Prepare the reflector'), tr('1) Recorta la placa ' + mm(W) + ' × ' + mm(Hh) + ' (o el disco Ø ' + mm(disc) + ').<br>2) Haz un agujero central de Ø 5.5 mm (para RG58) y lima los bordes.<br>3) Si usas cartón, cúbrelo con papel de aluminio grueso bien pegado, sin arrugas.', '1) Cut the plate ' + mm(W) + ' × ' + mm(Hh) + ' (or the disc Ø ' + mm(disc) + ').<br>2) Drill a Ø 5.5 mm center hole (for RG58) and file the edges.<br>3) If using cardboard, cover it with thick foil well glued, no wrinkles.'), tr('El agujero queda en el centro exacto.', 'The hole is at the exact center.')));
     S.push(st(tr('Soportes y separación', 'Standoffs and spacing'), tr('1) Corta 2–4 soportes NO metálicos de <b>' + mm(sp) + '</b>.<br>2) Pégalos al reflector (epoxi o silicona) y fija el alambre a su otro extremo en puntos simétricos (vértices superior e inferior de cada rombo).<br>3) Comprueba con regla que todo el alambre queda a ' + mm(sp) + ' del reflector.', '1) Cut 2–4 NON-metal standoffs of <b>' + mm(sp) + '</b>.<br>2) Glue them to the reflector (epoxy or silicone) and fix the wire to their other end at symmetric points (top and bottom vertices of each diamond).<br>3) Check with a ruler that all the wire sits ' + mm(sp) + ' from the reflector.'), tr('Elemento paralelo al reflector en todos los puntos.', 'Element parallel to the reflector at every point.')));
@@ -183,63 +183,3 @@ AL.taller.buildHtml = function (id, f, o) {
   return h;
 };
 })(window.AL);
-
-
-;(function(){
-  const ANTENAS = [
-    { id: "dipolo", name: "Dipolo 1/2 λ", freq: "900–2400 MHz", gain: "2.15 dBi", imp: "50–75 Ω", desc: "Dos ramas simétricas alimentadas al centro (vivo y malla separados)." },
-    { id: "gp", name: "Ground Plane (GP)", freq: "900–2400 MHz", gain: "2–5 dBi", imp: "50 Ω", desc: "Elemento vertical sobre plano de tierra o radiales inclinados." },
-    { id: "yagi3", name: "Yagi 3 elementos", freq: "1800–2400 MHz", gain: "7–9 dBi", imp: "50 Ω", desc: "Reflector, dipolo alimentado y 1 director para ganancia direccional." },
-    { id: "yagi5", name: "Yagi 5 elementos", freq: "1800–2400 MHz", gain: "9–12 dBi", imp: "50 Ω", desc: "Mayor directividad y alcance con 3 directores espaciados." },
-    { id: "corner", name: "Reflector Esquina", freq: "1800–2400 MHz", gain: "8–11 dBi", imp: "50 Ω", desc: "Dipolo frente a dos planos reflectores en ángulo." },
-    { id: "biquad", name: "BiQuad / Doble Rombo", freq: "2400 MHz", gain: "10–12 dBi", imp: "50 Ω", desc: "Lazos de alambre de 1/4 λ frente a placa reflectora." },
-    { id: "cantenna", name: "Cantenna (Guía Cilíndrica)", freq: "2400 MHz", gain: "9–12 dBi", imp: "50 Ω", desc: "Sonda alimentada dentro de cilindro metálico calibrado." },
-    { id: "dish", name: "Parabólica / Offset", freq: "1800–2400 MHz", gain: "14–20 dBi", imp: "50 Ω", desc: "Alimentador focalizado sobre superficie reflectora." }
-  ];
-
-  function renderAntenasFallback(container){
-    if (!container) return;
-    container.innerHTML = `
-      <div id="antenaLibreModulo" style="padding:12px;color:#e2e8f0;">
-        <h3 style="margin:0 0 8px 0;">Módulo de Antenas y Planos Técnicos</h3>
-        <p style="margin:0 0 12px 0;font-size:13px;color:#94a3b8;">Selecciona una antena para ver medidas, lámina técnica y guía de armado.</p>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;">
-          ${ANTENAS.map(a => `<button type="button" data-ant="${a.id}" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;text-align:left;cursor:pointer;"><strong>${a.name}</strong><br><small style="color:#94a3b8;">${a.gain} · ${a.imp}</small></button>`).join("")}
-        </div>
-        <div id="antenaDetalleBox" style="padding:12px;border-radius:10px;border:1px solid #334155;background:#111827;">
-          <strong id="antTitulo">${ANTENAS[0].name}</strong>
-          <div id="antMeta" style="font-size:12px;color:#38bdf8;margin:4px 0 8px 0;">${ANTENAS[0].freq} · ${ANTENAS[0].imp} · ${ANTENAS[0].gain}</div>
-          <p id="antDesc" style="margin:0 0 10px 0;font-size:13px;">${ANTENAS[0].desc}</p>
-          <svg viewBox="0 0 360 110" width="100%" style="background:#090d16;border-radius:8px;display:block;">
-            <line x1="35" y1="45" x2="170" y2="45" stroke="#f97316" stroke-width="4"/>
-            <line x1="190" y1="45" x2="325" y2="45" stroke="#f97316" stroke-width="4"/>
-            <line x1="175" y1="45" x2="175" y2="92" stroke="#38bdf8" stroke-width="2.5"/>
-            <line x1="185" y1="45" x2="185" y2="92" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/>
-            <text x="180" y="22" text-anchor="middle" font-size="11" fill="#e2e8f0">Lámina técnica · Gap 4-8 mm · 50 Ω</text>
-          </svg>
-        </div>
-      </div>`;
-    container.querySelectorAll("button[data-ant]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const item = ANTENAS.find(x => x.id === btn.getAttribute("data-ant")) || ANTENAS[0];
-        container.querySelector("#antTitulo").textContent = item.name;
-        container.querySelector("#antMeta").textContent = `${item.freq} · ${item.imp} · ${item.gain}`;
-        container.querySelector("#antDesc").textContent = item.desc;
-      });
-    });
-  }
-
-  function checkAntenasTab(){
-    const panels = Array.from(document.querySelectorAll("#tallerBody, #planBox, [data-panel='antenas'], #tab-antenas, .tab-antenas"));
-    const visible = panels.find(el => {
-      const r = el.getBoundingClientRect();
-      return r.width > 120 && r.height > 120;
-    });
-    if (visible && visible.innerText.trim().length < 25) {
-      renderAntenasFallback(visible);
-    }
-  }
-
-  window.addEventListener("click", () => setTimeout(checkAntenasTab, 150));
-  setInterval(checkAntenasTab, 1200);
-})();

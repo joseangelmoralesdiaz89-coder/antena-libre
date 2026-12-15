@@ -218,84 +218,38 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
 }).catch(function () {}).then(function () { AL.towers.load(AL.CFG.towerFiles || [], boot); });
 })(window.AL);
 
-;(function(){
-  const ANTS = [
-    { id: "dipolo", n: "Dipolo 1/2 λ", b: "900–2400 MHz", g: "2.15 dBi", z: "50–75 Ω", p: "1. Corta 2 elementos iguales. 2. Separa el centro 4–8 mm. 3. Une vivo a un lado y malla al otro." },
-    { id: "gp", n: "Ground Plane (GP)", b: "900–2400 MHz", g: "2–5 dBi", z: "50 Ω", p: "1. Monta el elemento vertical al centro. 2. Coloca radiales o plano metálico. 3. Suelda vivo al vertical y malla a masa." },
-    { id: "yagi3", n: "Yagi 3 elementos", b: "1800–2400 MHz", g: "7–9 dBi", z: "50 Ω", p: "1. Coloca reflector, dipolo y director en el boom. 2. Respeta separaciones. 3. Aísla el dipolo." },
-    { id: "yagi5", n: "Yagi 5 elementos", b: "1800–2400 MHz", g: "9–12 dBi", z: "50 Ω", p: "1. Monta reflector y dipolo alimentado. 2. Añade los 3 directores. 3. Orienta hacia la torre." },
-    { id: "corner", n: "Reflector Esquina", b: "1800–2400 MHz", g: "8–11 dBi", z: "50 Ω", p: "1. Une dos láminas reflectoras en ángulo. 2. Ubica el dipolo al frente. 3. Ajusta distancia focal." },
-    { id: "biquad", n: "BiQuad / Doble Rombo", b: "2400 MHz", g: "10–12 dBi", z: "50 Ω", p: "1. Forma dos rombos de 1/4 λ. 2. Monta sobre reflector. 3. Conecta coaxial de 50 Ω." },
-    { id: "cantenna", n: "Cantenna", b: "2400 MHz", g: "9–12 dBi", z: "50 Ω", p: "1. Usa cilindro metálico limpio. 2. Inserta sonda vertical a medida calculada. 3. Sella contra humedad." },
-    { id: "dish", n: "Parabólica / Offset", b: "1800–2400 MHz", g: "14–20 dBi", z: "50 Ω", p: "1. Centra el alimentador en el foco. 2. Apunta el reflector. 3. Revisa cable de baja pérdida." }
-  ];
 
-  function buildUI(box){
-    box.innerHTML = `
-      <div id="al_panel_forzado" style="padding:12px;color:#f1f5f9;background:#0b1220;border-radius:10px;margin:8px;">
-        <div style="font-weight:700;font-size:16px;margin-bottom:8px;">Antenas y Planos Técnicos</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-          ${ANTS.map((a,i)=>`<button type="button" data-i="${i}" style="padding:6px 10px;border-radius:6px;border:1px solid #334155;background:${i===0?'#2563eb':'#1e293b'};color:#fff;font-size:12px;">${a.n}</button>`).join("")}
-        </div>
-        <div style="border:1px solid #334155;border-radius:8px;padding:10px;background:#060a13;">
-          <div id="al_t" style="font-weight:700;font-size:14px;">${ANTS[0].n}</div>
-          <div id="al_s" style="font-size:12px;color:#38bdf8;margin:4px 0 8px 0;">${ANTS[0].b} · ${ANTS[0].z} · ${ANTS[0].g}</div>
-          <svg viewBox="0 0 360 110" width="100%" style="background:#02040a;border-radius:6px;margin-bottom:8px;display:block;">
-            <line x1="30" y1="48" x2="170" y2="48" stroke="#f97316" stroke-width="4"/>
-            <line x1="190" y1="48" x2="330" y2="48" stroke="#f97316" stroke-width="4"/>
-            <line x1="176" y1="48" x2="176" y2="95" stroke="#38bdf8" stroke-width="2.5"/>
-            <line x1="184" y1="48" x2="184" y2="95" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/>
-            <text x="180" y="20" text-anchor="middle" font-size="11" fill="#e2e8f0">Lámina técnica · Gap 4-8 mm · 50 Ω</text>
-          </svg>
-          <div id="al_p" style="font-size:13px;line-height:1.45;">${ANTS[0].p}</div>
-        </div>
-      </div>`;
-    const bs = box.querySelectorAll("button[data-i]");
-    bs.forEach(b => b.addEventListener("click", () => {
-      const idx = Number(b.getAttribute("data-i")) || 0;
-      const item = ANTS[idx];
-      bs.forEach((x,j)=>x.style.background = j===idx ? "#2563eb" : "#1e293b");
-      box.querySelector("#al_t").textContent = item.n;
-      box.querySelector("#al_s").textContent = `${item.b} · ${item.z} · ${item.g}`;
-      box.querySelector("#al_p").textContent = item.p;
-    }));
+;(function(AL){
+  if (!AL) return;
+  AL.plans = AL.plans || {};
+  if (typeof AL.plans.sheet !== "function") {
+    AL.plans.sheet = function(id, freq){
+      var f = freq || 1800;
+      var l = (299792.458 / f).toFixed(1);
+      return '<svg viewBox="0 0 340 110" class="ant"><line x1="30" y1="50" x2="160" y2="50" stroke="#f97316" stroke-width="4"/><line x1="180" y1="50" x2="310" y2="50" stroke="#f97316" stroke-width="4"/><text x="170" y="22" fill="#cbd5e1" font-size="10" text-anchor="middle">' + (id || 'ANTENA') + ' · ' + f + ' MHz · λ=' + l + ' mm</text></svg>';
+    };
   }
-
-  function injectIfAntenasActive(){
-    const antTabActive = Array.from(document.querySelectorAll("button, a, div, span")).some(el => {
-      const txt = (el.textContent || "").trim();
-      if (txt !== "Antenas") return false;
-      const r = el.getBoundingClientRect();
-      if (r.width < 30 || r.height < 20 || r.top < window.innerHeight * 0.7) return false;
-      return el.classList.contains("active") || el.getAttribute("aria-selected") === "true" ||
-             (el.parentElement && el.parentElement.classList.contains("active")) ||
-             Array.from(el.querySelectorAll("*")).some(c => getComputedStyle(c).backgroundColor !== "rgba(0, 0, 0, 0)");
-    });
-
-    if (!antTabActive) return;
-
-    const nav = document.querySelector("nav, footer, .bottom-nav, .nav, .tabs");
-    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight - 60;
-    const header = document.querySelector("header, .topbar, .app-header");
-    const topMin = header ? header.getBoundingClientRect().bottom : 50;
-
-    let target = Array.from(document.querySelectorAll("main, section, div")).find(el => {
-      if (el.closest("nav, footer, header, .bottom-nav")) return false;
-      const r = el.getBoundingClientRect();
-      if (r.width < window.innerWidth * 0.8) return false;
-      if (r.top < topMin - 5 || r.bottom > navTop + 10) return false;
-      if (r.height < window.innerHeight * 0.45) return false;
-      return true;
-    });
-
-    if (target && !target.querySelector("#al_panel_forzado")) {
-      buildUI(target);
-    }
+  if (typeof AL.plans.png !== "function") {
+    AL.plans.png = function(_, __, cb){ if (cb) cb('ERR: no disponible'); };
   }
-
-  document.addEventListener("click", () => {
-    setTimeout(injectIfAntenasActive, 80);
-    setTimeout(injectIfAntenasActive, 300);
-  });
-  setInterval(injectIfAntenasActive, 1000);
-})();
+  var origRender = AL.views && AL.views.ant && AL.views.ant.render;
+  if (origRender && AL.views && AL.views.ant) {
+    AL.views.ant.render = function(){
+      try {
+        origRender.apply(this, arguments);
+      } catch (e) {
+        var box = document.getElementById('v-antenas');
+        if (box) {
+          box.innerHTML = '<div class="card"><h3>Taller de antenas</h3><p class="muted small">Error al renderizar detalle (' + (e && e.message ? e.message : e) + ').</p><button data-act="antBack">Volver al listado</button></div>';
+        }
+      }
+      var sec = document.getElementById('v-antenas');
+      if (sec && sec.classList.contains('active') && sec.innerHTML.trim().length < 20) {
+        var list = (AL.ANT || []).map(function(x){
+          return '<div class="card ac" data-act="ant" data-id="' + x.id + '"><b>' + (x.n && x.n[0] ? x.n[0] : x.id) + '</b></div>';
+        }).join('');
+        sec.innerHTML = '<h2 class="first">Antenas</h2>' + (list || '<div class="card">Módulo de antenas listo.</div>');
+      }
+    };
+  }
+})(window.AL);
