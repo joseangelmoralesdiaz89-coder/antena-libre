@@ -7,44 +7,8 @@ function m0(x) { return x < 100 ? x.toFixed(1) : String(Math.round(x)); }
 function stdRod(l) { var s = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8], t = 0.01 * l, b = s[0], i; for (i = 0; i < s.length; i++) if (Math.abs(s[i] - t) < Math.abs(b - t)) b = s[i]; return b; }
 function canD(l, o) { return (o && o.Dmm && o.Dmm > 0.586 * l && o.Dmm < 0.766 * l) ? o.Dmm : 0.70 * l; }
 
-// ================= FOTOS REALES (Wikimedia Commons) =================
-var PQ = { dipolo: 'dipole antenna', gp: 'ground plane antenna', yagi3: 'Yagi antenna', yagi5: 'Yagi television antenna', corner: 'corner reflector antenna', cantenna: 'cantenna', dish: 'grid parabolic antenna' };
-var PH = { id: null, list: [], idx: 0 };
-function stripTags(s) { return String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); }
-function loadPhotos(id, ok, fail) {
-  var key = 'al_ph2_' + id, c = LS.get(key, null);
-  if (c && c.t && Date.now() - c.t < 30 * 864e5 && c.list && c.list.length) { ok(c.list); return; }
-  var url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch=' + encodeURIComponent(PQ[id] + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=640';
-  fetch(url).then(function (r) { return r.json(); }).then(function (j) {
-    var pages = j.query && j.query.pages ? Object.keys(j.query.pages).map(function (k) { return j.query.pages[k]; }) : [];
-    pages.sort(function (a, b) { return a.index - b.index; });
-    var list = [];
-    pages.forEach(function (p) {
-      var ii = p.imageinfo && p.imageinfo[0]; if (!ii || ii.mime !== 'image/jpeg' || ii.width < 600 || !ii.thumburl) return;
-      if (/diagram|svg|pattern|schematic|plot|graph|map|logo|icon|drawing|illustration|animation|simulation|radiation/i.test(p.title)) return;
-      var em = ii.extmetadata || {};
-      list.push({ thumb: ii.thumburl, page: ii.descriptionurl, title: p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''), artist: stripTags(em.Artist && em.Artist.value).slice(0, 60), lic: stripTags(em.LicenseShortName && em.LicenseShortName.value) });
-    });
-    list = list.slice(0, 8);
-    if (!list.length) { fail(); return; }
-    LS.set(key, { t: Date.now(), list: list }); ok(list);
-  }).catch(function () { fail(); });
-}
-function showPhoto(boxId, capId) {
-  var box = $(boxId), cap = capId ? $(capId) : null; if (!box) return;
-  var p = PH.list[PH.idx % PH.list.length]; if (!p) return;
-  box.innerHTML = '<img alt="' + esc(p.title) + '" src="' + esc(p.thumb) + '">';
-  var im = box.querySelector('img'); if (im) im.onerror = function () { box.innerHTML = '<div class="muted small" style="padding:20px;text-align:center">' + tr('No se pudo cargar la foto. Prueba “Otra foto”.', 'Could not load the photo. Try “Another photo”.') + '</div>'; };
-  if (cap) cap.innerHTML = esc(p.title) + ' · ' + esc(p.artist || '?') + ' · ' + esc(p.lic || '') + ' · <a href="' + esc(p.page) + '">Wikimedia Commons</a>';
-}
-function photoInto(id, boxId, capId) {
-  var box = $(boxId); if (!box) return;
-  PH.id = id; PH.idx = 0;
-  loadPhotos(id, function (l) { PH.list = l; showPhoto(boxId, capId); }, function () { box.innerHTML = '<div class="muted small" style="padding:20px;text-align:center">' + tr('Foto no disponible sin internet (se guarda al verla una vez). Mira el dibujo de abajo.', 'Photo unavailable offline (it is cached after one view). See the drawing below.') + '</div>'; });
-}
-
 // ================= RECOMENDADOR =================
-var NAME = { dipolo: ['Dipolo de media onda', 'Half-wave dipole'], gp: ['Monopolo ground plane', 'Ground-plane monopole'], yagi3: ['Yagi de 3 elementos', '3-element Yagi'], yagi5: ['Yagi de 5 elementos', '5-element Yagi'], corner: ['Reflector de esquina 90°', '90° corner reflector'], cantenna: ['Cantenna', 'Cantenna'], dish: ['Parabólica de rejilla', 'Grid parabolic dish'] };
+var NAME = { biquad: ['Biquad (doble rombo)', 'Biquad (double diamond)'], dipolo: ['Dipolo de media onda', 'Half-wave dipole'], gp: ['Monopolo ground plane', 'Ground-plane monopole'], yagi3: ['Yagi de 3 elementos', '3-element Yagi'], yagi5: ['Yagi de 5 elementos', '5-element Yagi'], corner: ['Reflector de esquina 90°', '90° corner reflector'], cantenna: ['Cantenna', 'Cantenna'], dish: ['Parabólica de rejilla', 'Grid parabolic dish'] };
 function gainOf(id, f) { var a = AL.ANT.filter(function (x) { return x.id === id; })[0]; return a ? a.build(f, { D: 0.9 }).g : 0; }
 AL.taller = AL.taller || {};
 AL.taller.reco = function () {
@@ -52,27 +16,20 @@ AL.taller.reco = function () {
   var rs = s.rsrp != null ? s.rsrp : s.dbm; if (rs == null) return null;
   var f = (S.freq && S.freq.f) || 1842.5, tw = S.tow, d = tw ? tw.dist / 1000 : null, dir = tw && tw.bearing != null;
   var need = -95 - rs + 3 + (d != null && d > 8 ? 3 : 0), id;
-  if (need <= 0) id = 'gp'; else if (need <= 5.5) id = dir ? 'yagi3' : 'gp'; else if (need <= 7.5) id = f >= 1700 ? 'cantenna' : 'corner'; else if (need <= 9.5) id = 'yagi5'; else id = 'dish';
+  if (need <= 0) id = 'gp'; else if (need <= 5.5) id = dir ? 'yagi3' : 'gp'; else if (need <= 7.5) id = f >= 1400 ? 'biquad' : 'corner'; else if (need <= 9.5) id = 'yagi5'; else id = 'dish';
   var g = gainOf(id, f), net = g - 3;
   var why = need <= 0 ? [tr('Tu señal ya es buena (' + rs + ' dBm). Una antena sencilla omnidireccional solo da estabilidad.', 'Your signal is already good (' + rs + ' dBm). A simple omnidirectional antenna only adds stability.')]
     : [tr('Tu RSRP es ' + rs + ' dBm. Para llegar a -95 dBm (buena) necesitas ≈ +' + need.toFixed(0) + ' dB netos' + (d != null && d > 8 ? ' (la torre está lejos: ' + AL.fmtDist(tw.dist) + ')' : '') + '. Esta antena aporta ≈ ' + g.toFixed(1) + ' dBi (≈ +' + net.toFixed(1) + ' dB netos con cable corto y acople).', 'Your RSRP is ' + rs + ' dBm. To reach -95 dBm (good) you need ≈ +' + need.toFixed(0) + ' dB net' + (d != null && d > 8 ? ' (the tower is far: ' + AL.fmtDist(tw.dist) + ')' : '') + '. This antenna gives ≈ ' + g.toFixed(1) + ' dBi (≈ +' + net.toFixed(1) + ' dB net with short cable and coupling).')];
   if (need > 0 && need <= 5.5 && !dir) why.push(tr('Como aún no se conoce la dirección de la torre, empieza con una omnidireccional; cuando la ubiques (Mapa / Brújula) pasa a una Yagi.', 'Since the tower direction is not known yet, start with an omnidirectional; once you locate it (Map / Compass) move up to a Yagi.'));
-  if (id === 'cantenna') why.push(tr('Cantenna: compacta y fácil porque la banda es ≥ 1.7 GHz.', 'Cantenna: compact and easy because the band is ≥ 1.7 GHz.'));
+  if (id === 'biquad') why.push(tr('Biquad: compacta y fácil de hacer con alambre de cobre y una placa trasera en esta banda.', 'Biquad: compact and easy to make from copper wire and a back plate in this band.'));
   if (f < 1000 && id !== 'gp') why.push(tr('Banda baja (' + f + ' MHz): las piezas serán grandes porque la longitud de onda es larga.', 'Low band (' + f + ' MHz): parts will be large because the wavelength is long.'));
   return { id: id, why: why, need: need, g: g };
 };
 AL.taller.recoHtml = function () {
   var r = AL.taller.reco(); if (!r) return '<div class="card"><div class="muted small">' + tr('Abre la pestaña Señal unos segundos para que la app te recomiende una antena según tu RSRP, tu banda y la torre.', 'Open the Signal tab for a few seconds so the app can recommend an antenna from your RSRP, band and tower.') + '</div></div>';
-  return '<div class="card tbc"><div class="ah"><b>⭐ ' + tr('Recomendada para tu señal', 'Recommended for your signal') + '</b><span class="gn">' + r.g.toFixed(1) + ' dBi</span></div><div id="ph-reco" class="phbox small"></div><div style="font-weight:700;margin:6px 0">' + T(NAME[r.id]) + '</div>' + r.why.map(function (w) { return '<div class="muted small" style="margin-bottom:4px">' + w + '</div>'; }).join('') + '<button class="primary" data-act="ant" data-id="' + r.id + '">' + tr('Ver planos y guía paso a paso', 'See plans and step-by-step guide') + '</button></div>';
+  return '<div class="card tbc"><div class="ah"><b>⭐ ' + tr('Recomendada para tu señal', 'Recommended for your signal') + '</b><span class="gn">' + r.g.toFixed(1) + ' dBi</span></div><div class="thumb">' + AL.plans.sheet(r.id, (AL.S.freq && AL.S.freq.f) || 1842.5, { D: 0.9 }) + '</div><div style="font-weight:700;margin:6px 0">' + T(NAME[r.id]) + '</div>' + r.why.map(function (w) { return '<div class="muted small" style="margin-bottom:4px">' + w + '</div>'; }).join('') + '<button class="primary" data-act="ant" data-id="' + r.id + '">' + tr('Ver planos y guía paso a paso', 'See plans and step-by-step guide') + '</button></div>';
 };
-AL.taller.photoHtml = function () {
-  return '<div class="card"><div id="ph-box" class="phbox">' + tr('Cargando foto real…', 'Loading real photo…') + '</div><div id="ph-cap" class="muted small" style="margin-top:6px"></div><button data-act="phNext" style="margin-top:6px">' + tr('Otra foto', 'Another photo') + '</button></div>';
-};
-AL.taller.nextPhoto = function () { if (PH.list.length) { PH.idx++; showPhoto('#ph-box', '#ph-cap'); } };
-AL.taller.mount = function (selId) {
-  if ($('#ph-reco')) { var r = AL.taller.reco(); if (r) photoInto(r.id, '#ph-reco', null); }
-  if (selId && $('#ph-box')) photoInto(selId, '#ph-box', '#ph-cap');
-};
+AL.taller.mount = function () {};
 
 // ================= PLANOS DE TALLER (con cotas en mm) =================
 function dimH(x1, x2, y, t) { return '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" stroke="#f59e0b"/><line x1="' + x1 + '" y1="' + (y - 4) + '" x2="' + x1 + '" y2="' + (y + 4) + '" stroke="#f59e0b"/><line x1="' + x2 + '" y1="' + (y - 4) + '" x2="' + x2 + '" y2="' + (y + 4) + '" stroke="#f59e0b"/><text x="' + ((x1 + x2) / 2) + '" y="' + (y - 4) + '" fill="#f59e0b" font-size="9" text-anchor="middle">' + t + '</text>'; }
@@ -96,6 +53,9 @@ function shop(id, f, o) {
     svg = wrap(232, s);
     cut.push([tr('Travesaño (boom)', 'Boom'), 1, mm(boom + 40), tr('Madera seca/PVC ≈ 20 mm; 20 mm de sobra en cada extremo', 'Dry wood/PVC ≈ 20 mm; 20 mm spare each end')]);
     cut.push([tr('Posiciones de taladro', 'Drill positions'), Y.L.length, Y.X.map(function (x) { return m0(x * l + 20); }).join(' · '), tr('Desde el extremo del reflector (ya incluye los 20 mm de sobra)', 'From the reflector end (includes the 20 mm spare)')]);
+  } else if (id === 'biquad') {
+    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l;
+    cut.push([tr('Alambre de cobre sólido Ø ≈ 2 mm', 'Solid copper wire Ø ≈ 2 mm'), 1, mm(wt + 20), tr('Marcar 8 tramos de ' + mm(sd) + ' y doblar 90° en cada marca', 'Mark 8 runs of ' + mm(sd) + ' and bend 90° at each mark')], [tr('Reflector A (rectangular)', 'Reflector A (rectangular)'), 1, mm(W) + ' × ' + mm(Hh), tr('Chapa/lata de aluminio', 'Aluminium sheet/tin')], [tr('o Reflector B (disco)', 'or Reflector B (disc)'), 1, 'Ø ' + mm(disc), tr('Plato metálico o cartón con aluminio grueso', 'Metal dish or cardboard with thick foil')], [tr('Soportes NO metálicos', 'NON-metal standoffs'), '2–4', mm(sp), tr('Madera seca, plástico o goma', 'Dry wood, plastic or rubber')], [tr('Agujero central del reflector', 'Reflector center hole'), 1, 'Ø 5.5 mm', tr('Para pasar el coaxial', 'To pass the coax')]);
   } else if (id === 'dipolo') {
     var tot = 0.47 * l, gap = 0.02 * l, arm = (tot - gap) / 2, k = 120 / arm, s2 = '';
     s2 += '<line x1="' + (170 - gap * k / 2) + '" y1="80" x2="' + (170 - gap * k / 2 - arm * k) + '" y2="80" stroke="#22c55e" stroke-width="5" stroke-linecap="round"/><line x1="' + (170 + gap * k / 2) + '" y1="80" x2="' + (170 + gap * k / 2 + arm * k) + '" y2="80" stroke="#22c55e" stroke-width="5" stroke-linecap="round"/>';
@@ -116,6 +76,13 @@ function shop(id, f, o) {
     var dsx = vx + S * 100 / W * 1.2; s4 += '<circle cx="' + dsx + '" cy="' + vy + '" r="4" fill="#22c55e"/>' + dimH(vx, dsx, vy + 22, 'S = ' + mm(S)) + txt(vx + 6, vy + 4, '90°', '#f59e0b', 'start') + txt(250, 14, tr('Vista superior', 'Top view'), '#94a3b8') + txt(70, 14, tr('Placa plana', 'Flat plate'), '#94a3b8');
     svg = wrap(190, s4);
     cut.push([tr('Placas reflectoras', 'Reflector plates'), 2, mm(W) + ' × ' + mm(H), tr('Chapa o malla con huecos ≤ ' + mm(0.1 * l), 'Sheet or mesh with gaps ≤ ' + mm(0.1 * l))], [tr('Brazos del dipolo', 'Dipole arms'), 2, mm((dip - 0.02 * l) / 2 + 10), tr('Limar hasta ' + mm((dip - 0.02 * l) / 2), 'File down to ' + mm((dip - 0.02 * l) / 2))], [tr('Soporte aislante del dipolo', 'Dipole insulating support'), 1, mm(0.02 * l + 60), '']);
+  } else if (id === 'biquad') {
+    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l;
+    S.push(st(tr('Mide y marca el alambre', 'Measure and mark the wire'), tr('1) Endereza el alambre de cobre (ruédalo con una tabla).<br>2) Corta ' + mm(wt + 20) + '.<br>3) Marca desde un extremo cada <b>' + mm(sd) + '</b> (8 tramos iguales); deja 4 mm libres en cada punta.', '1) Straighten the copper wire (roll it with a board).<br>2) Cut ' + mm(wt + 20) + '.<br>3) From one end mark every <b>' + mm(sd) + '</b> (8 equal runs); leave 4 mm free at each tip.'), tr('Las 8 marcas están a la misma distancia (±0.5 mm).', 'All 8 marks are equally spaced (±0.5 mm).')));
+    S.push(st(tr('Dobla los dos rombos', 'Bend the two diamonds'), tr('1) Haz una plantilla de cartón: un cuadrado de ' + mm(sd) + ' de lado.<br>2) Dobla 90° en cada marca con alicate, apoyando el alambre en la plantilla.<br>3) La figura final son 2 rombos que se tocan en el centro; los dos extremos del alambre terminan en el centro separados <b>2 mm</b> (¡no deben tocarse!).', '1) Make a cardboard template: a square with ' + mm(sd) + ' sides.<br>2) Bend 90° at each mark with pliers, resting the wire on the template.<br>3) The final shape is 2 diamonds touching at the center; the two wire ends finish at the center <b>2 mm</b> apart (they must not touch!).'), tr('Ancho total ' + mm(2 * sd * Math.SQRT2) + ' y alto ' + mm(sd * Math.SQRT2) + ' (mide con regla).', 'Total width ' + mm(2 * sd * Math.SQRT2) + ' and height ' + mm(sd * Math.SQRT2) + ' (measure with a ruler).')));
+    S.push(st(tr('Prepara el reflector', 'Prepare the reflector'), tr('1) Recorta la placa ' + mm(W) + ' × ' + mm(Hh) + ' (o el disco Ø ' + mm(disc) + ').<br>2) Haz un agujero central de Ø 5.5 mm (para RG58) y lima los bordes.<br>3) Si usas cartón, cúbrelo con papel de aluminio grueso bien pegado, sin arrugas.', '1) Cut the plate ' + mm(W) + ' × ' + mm(Hh) + ' (or the disc Ø ' + mm(disc) + ').<br>2) Drill a Ø 5.5 mm center hole (for RG58) and file the edges.<br>3) If using cardboard, cover it with thick foil well glued, no wrinkles.'), tr('El agujero queda en el centro exacto.', 'The hole is at the exact center.')));
+    S.push(st(tr('Soportes y separación', 'Standoffs and spacing'), tr('1) Corta 2–4 soportes NO metálicos de <b>' + mm(sp) + '</b>.<br>2) Pégalos al reflector (epoxi o silicona) y fija el alambre a su otro extremo en puntos simétricos (vértices superior e inferior de cada rombo).<br>3) Comprueba con regla que todo el alambre queda a ' + mm(sp) + ' del reflector.', '1) Cut 2–4 NON-metal standoffs of <b>' + mm(sp) + '</b>.<br>2) Glue them to the reflector (epoxy or silicone) and fix the wire to their other end at symmetric points (top and bottom vertices of each diamond).<br>3) Check with a ruler that all the wire sits ' + mm(sp) + ' from the reflector.'), tr('Elemento paralelo al reflector en todos los puntos.', 'Element parallel to the reflector at every point.')));
+    S.push(st(tr('Conecta el coaxial', 'Connect the coax'), tr('1) Pasa el coaxial por el agujero desde atrás.<br>2) Suelda el vivo (centro) a una de las puntas del centro y la malla a la otra.<br>3) Comprueba con el multímetro: sin continuidad entre las dos puntas.', '1) Pass the coax through the hole from the back.<br>2) Solder the center conductor to one of the center tips and the shield to the other.<br>3) Check with the multimeter: no continuity between the two tips.'), tr('Las dos puntas están separadas 2 mm.', 'The two tips are 2 mm apart.')));
   } else if (id === 'cantenna') {
     var D = canD(l, o), lc = 1.706 * D, lg = l / Math.sqrt(1 - (l / lc) * (l / lc)), Lc = 0.75 * lg, Pp = lg / 4, pr = l / 4, k5 = 250 / Lc, s5 = '';
     s5 += '<rect x="40" y="50" width="' + (Lc * k5) + '" height="80" rx="4" fill="rgba(59,130,246,.12)" stroke="#3b82f6" stroke-width="3"/><line x1="' + (40 + Pp * k5) + '" y1="130" x2="' + (40 + Pp * k5) + '" y2="' + (130 - pr * k5 * 0.9 > 52 ? 130 - pr * k5 * 0.9 : 52) + '" stroke="#22c55e" stroke-width="3"/><circle cx="' + (40 + Pp * k5) + '" cy="134" r="3" fill="#f97316"/>';
@@ -136,11 +103,11 @@ function shop(id, f, o) {
 }
 AL.taller.shopHtml = function (id, f, o) {
   var s = shop(id, f, o);
-  return '<h3>' + tr('Plano de taller y lista de corte', 'Shop drawing and cut list') + '</h3><div class="card">' + s.svg + '</div><div class="tw2"><table><tr><th>' + tr('Pieza', 'Piece') + '</th><th>' + tr('Cant.', 'Qty') + '</th><th>' + tr('Medida', 'Size') + '</th><th>' + tr('Nota', 'Note') + '</th></tr>' + s.cut.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>'; }).join('') + '</table></div><p class="muted small">' + tr('Varilla recomendada Ø ' + s.rod + ' mm (≈ 0.01 λ). Si usas otro grosor dentro de ±30 %, las medidas casi no cambian.', 'Recommended rod Ø ' + s.rod + ' mm (≈ 0.01 λ). If you use another thickness within ±30 %, dimensions barely change.') + '</p>';
+  return '<h3>' + tr('Plano de taller y lista de corte', 'Shop drawing and cut list') + '</h3><div class="tw2"><table><tr><th>' + tr('Pieza', 'Piece') + '</th><th>' + tr('Cant.', 'Qty') + '</th><th>' + tr('Medida', 'Size') + '</th><th>' + tr('Nota', 'Note') + '</th></tr>' + s.cut.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>'; }).join('') + '</table></div><p class="muted small">' + tr('Varilla recomendada Ø ' + s.rod + ' mm (≈ 0.01 λ). Si usas otro grosor dentro de ±30 %, las medidas casi no cambian.', 'Recommended rod Ø ' + s.rod + ' mm (≈ 0.01 λ). If you use another thickness within ±30 %, dimensions barely change.') + '</p>';
 };
 
 // ================= GUÍAS PASO A PASO =================
-var META = { dipolo: [1, '1–2'], gp: [1, '1–2'], yagi3: [2, '2–3'], yagi5: [3, '3–5'], corner: [2, '3–4'], cantenna: [2, '2–3'], dish: [4, '6–10'] };
+var META = { biquad: [2, '2–3'], dipolo: [1, '1–2'], gp: [1, '1–2'], yagi3: [2, '2–3'], yagi5: [3, '3–5'], corner: [2, '3–4'], cantenna: [2, '2–3'], dish: [4, '6–10'] };
 function st(t, d, ok) { return { t: t, d: d, ok: ok }; }
 function specific(id, f, o, l, rod) {
   var S = [], arm, gap = 0.02 * l;
@@ -163,6 +130,13 @@ function specific(id, f, o, l, rod) {
     S.push(st(tr('Corta las placas', 'Cut the plates'), tr('1) Dibuja dos rectángulos de ' + mm(W) + ' × ' + mm(H) + '.<br>2) Corta con tijera de chapa o cizalla (si es malla, con alicate y refuérzala con marco de listón).<br>3) Lima los bordes: no deben cortar.', '1) Draw two rectangles of ' + mm(W) + ' × ' + mm(H) + '.<br>2) Cut with tin snips or shears (for mesh, use cutters and reinforce with a batten frame).<br>3) File the edges so they don’t cut.'), tr('Las dos placas son iguales.', 'Both plates are identical.')));
     S.push(st(tr('Únelas a 90°', 'Join them at 90°'), tr('1) Une los lados H con una escuadra exacta de 90°.<br>2) Tornillos o remaches cada 10–15 cm; la unión debe hacer contacto eléctrico.<br>3) Marca el vértice y mide ' + mm(S_) + ' hacia afuera sobre la bisectriz.', '1) Join the H sides with an exact 90° square.<br>2) Screws or rivets every 10–15 cm; the seam must make electrical contact.<br>3) Mark the vertex and measure ' + mm(S_) + ' outward along the bisector.'), tr('Con la escuadra entre placas no pasa luz.', 'No light passes under the square between plates.')));
     S.push(st(tr('Coloca el dipolo', 'Place the dipole'), tr('1) Dipolo: dos brazos de ' + mm((dip - gap) / 2) + ' con separación ' + mm(gap) + ' (como el dipolo de media onda).<br>2) Móntalo VERTICAL, paralelo al vértice, a ' + mm(S_) + ', centrado en altura (' + mm(H / 2) + ').<br>3) Saca el coaxial por detrás con el choke.', '1) Dipole: two arms of ' + mm((dip - gap) / 2) + ' with gap ' + mm(gap) + ' (like the half-wave dipole).<br>2) Mount it VERTICAL, parallel to the vertex, at ' + mm(S_) + ', centered in height (' + mm(H / 2) + ').<br>3) Run the coax out the back with the choke.'), tr('La distancia dipolo–vértice es ' + mm(S_) + ' arriba y abajo.', 'Dipole–vertex distance is ' + mm(S_) + ' at top and bottom.')));
+  } else if (id === 'biquad') {
+    var sd = 0.249 * l, wt = Math.round(8 * sd + 8), sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l, disc = 1.2 * l;
+    S.push(st(tr('Mide y marca el alambre', 'Measure and mark the wire'), tr('1) Endereza el alambre de cobre (ruédalo con una tabla).<br>2) Corta ' + mm(wt + 20) + '.<br>3) Marca desde un extremo cada <b>' + mm(sd) + '</b> (8 tramos iguales); deja 4 mm libres en cada punta.', '1) Straighten the copper wire (roll it with a board).<br>2) Cut ' + mm(wt + 20) + '.<br>3) From one end mark every <b>' + mm(sd) + '</b> (8 equal runs); leave 4 mm free at each tip.'), tr('Las 8 marcas están a la misma distancia (±0.5 mm).', 'All 8 marks are equally spaced (±0.5 mm).')));
+    S.push(st(tr('Dobla los dos rombos', 'Bend the two diamonds'), tr('1) Haz una plantilla de cartón: un cuadrado de ' + mm(sd) + ' de lado.<br>2) Dobla 90° en cada marca con alicate, apoyando el alambre en la plantilla.<br>3) La figura final son 2 rombos que se tocan en el centro; los dos extremos del alambre terminan en el centro separados <b>2 mm</b> (¡no deben tocarse!).', '1) Make a cardboard template: a square with ' + mm(sd) + ' sides.<br>2) Bend 90° at each mark with pliers, resting the wire on the template.<br>3) The final shape is 2 diamonds touching at the center; the two wire ends finish at the center <b>2 mm</b> apart (they must not touch!).'), tr('Ancho total ' + mm(2 * sd * Math.SQRT2) + ' y alto ' + mm(sd * Math.SQRT2) + ' (mide con regla).', 'Total width ' + mm(2 * sd * Math.SQRT2) + ' and height ' + mm(sd * Math.SQRT2) + ' (measure with a ruler).')));
+    S.push(st(tr('Prepara el reflector', 'Prepare the reflector'), tr('1) Recorta la placa ' + mm(W) + ' × ' + mm(Hh) + ' (o el disco Ø ' + mm(disc) + ').<br>2) Haz un agujero central de Ø 5.5 mm (para RG58) y lima los bordes.<br>3) Si usas cartón, cúbrelo con papel de aluminio grueso bien pegado, sin arrugas.', '1) Cut the plate ' + mm(W) + ' × ' + mm(Hh) + ' (or the disc Ø ' + mm(disc) + ').<br>2) Drill a Ø 5.5 mm center hole (for RG58) and file the edges.<br>3) If using cardboard, cover it with thick foil well glued, no wrinkles.'), tr('El agujero queda en el centro exacto.', 'The hole is at the exact center.')));
+    S.push(st(tr('Soportes y separación', 'Standoffs and spacing'), tr('1) Corta 2–4 soportes NO metálicos de <b>' + mm(sp) + '</b>.<br>2) Pégalos al reflector (epoxi o silicona) y fija el alambre a su otro extremo en puntos simétricos (vértices superior e inferior de cada rombo).<br>3) Comprueba con regla que todo el alambre queda a ' + mm(sp) + ' del reflector.', '1) Cut 2–4 NON-metal standoffs of <b>' + mm(sp) + '</b>.<br>2) Glue them to the reflector (epoxy or silicone) and fix the wire to their other end at symmetric points (top and bottom vertices of each diamond).<br>3) Check with a ruler that all the wire sits ' + mm(sp) + ' from the reflector.'), tr('Elemento paralelo al reflector en todos los puntos.', 'Element parallel to the reflector at every point.')));
+    S.push(st(tr('Conecta el coaxial', 'Connect the coax'), tr('1) Pasa el coaxial por el agujero desde atrás.<br>2) Suelda el vivo (centro) a una de las puntas del centro y la malla a la otra.<br>3) Comprueba con el multímetro: sin continuidad entre las dos puntas.', '1) Pass the coax through the hole from the back.<br>2) Solder the center conductor to one of the center tips and the shield to the other.<br>3) Check with the multimeter: no continuity between the two tips.'), tr('Las dos puntas están separadas 2 mm.', 'The two tips are 2 mm apart.')));
   } else if (id === 'cantenna') {
     var D = canD(l, o), lc = 1.706 * D, lg = l / Math.sqrt(1 - (l / lc) * (l / lc)), Lc = 0.75 * lg, Pp = lg / 4, pr = l / 4;
     S.push(st(tr('Consigue y prepara el tubo', 'Get and prepare the tube'), tr('1) Necesitas un bote/tubo metálico de diámetro INTERIOR ≈ <b>' + mm(D) + '</b> (válido de ' + mm(0.586 * l) + ' a ' + mm(0.766 * l) + '). Mide con calibre por dentro.<br>2) Si tu bote es de otro diámetro, escríbelo arriba en “Mi bote mide…” y la app recalcula.<br>3) Largo del tubo: <b>' + mm(Lc) + '</b>. Quita la pintura/aceite del interior con lija.', '1) You need a metal can/tube with INNER diameter ≈ <b>' + mm(D) + '</b> (valid from ' + mm(0.586 * l) + ' to ' + mm(0.766 * l) + '). Measure inside with a caliper.<br>2) If your can has another diameter, type it above in “My can measures…” and the app recalculates.<br>3) Tube length: <b>' + mm(Lc) + '</b>. Sand off paint/oil inside.'), tr('El diámetro interior está dentro del rango válido.', 'Inner diameter is inside the valid range.')));

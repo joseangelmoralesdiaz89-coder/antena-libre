@@ -32,13 +32,12 @@ jobs:
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.p12"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
-            echo "Firmando con la llave privada"
-          else
-            echo "SIN llave: se firmará con llave de depuración"
+          if [ -z "$KS" ]; then
+            echo "::error::Falta el secreto KEYSTORE_B64. Sin una llave fija, cada APK tendria otra firma y no se podria actualizar encima. Crea la llave (ver instrucciones) y vuelve a lanzar."
+            exit 1
           fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
       - name: Compilar APK
         working-directory: android
         env:
@@ -50,10 +49,14 @@ jobs:
         with:
           name: antena-libre-apk
           path: AntenaLibre.apk
-      - name: Publicar release latest
+      - name: Firma y release latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VC=$((100 + GITHUB_RUN_NUMBER))
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          CERT=$($APKSIGNER verify --print-certs AntenaLibre.apk | grep -m1 "SHA-256 digest" | sed 's/.*: //' || true)
           SUM=$(sha256sum AntenaLibre.apk | cut -d' ' -f1)
+          echo "versionCode=$VC firma=$CERT"
           gh release delete latest --cleanup-tag -y || true
-          gh release create latest AntenaLibre.apk --title "Antena Libre (ultimo build)" --notes "Build ${GITHUB_SHA::7} - SHA-256: $SUM" --target "$GITHUB_SHA"
+          gh release create latest AntenaLibre.apk --title "Antena Libre (ultimo build)" --notes "vc=$VC | Build ${GITHUB_SHA::7} | firma SHA-256: $CERT | APK SHA-256: $SUM" --target "$GITHUB_SHA"

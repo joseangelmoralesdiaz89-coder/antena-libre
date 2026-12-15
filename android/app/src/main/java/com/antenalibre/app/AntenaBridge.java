@@ -45,6 +45,8 @@ import android.telephony.CellInfoGsm;
 import android.telephony.CellInfoLte;
 import android.telephony.CellInfoNr;
 import android.telephony.CellInfoWcdma;
+import android.content.pm.PackageInfo;
+import android.util.Base64;
 import android.webkit.WebView;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -370,10 +372,8 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
     });
   }
 
-  @JavascriptInterface
-  public String saveFile(String name, String mime, String content) {
+  private String writeBytes(String name, String mime, byte[] data) {
     try {
-      byte[] data = content.getBytes(StandardCharsets.UTF_8);
       if (Build.VERSION.SDK_INT >= 29) {
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
@@ -395,6 +395,31 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
     } catch (Exception e) {
       return "ERR: " + e.getMessage();
     }
+  }
+
+  @JavascriptInterface
+  public String saveFile(String name, String mime, String content) {
+    return writeBytes(name, mime, content.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @JavascriptInterface
+  public String saveFileB64(String name, String mime, String b64) {
+    try { return writeBytes(name, mime, Base64.decode(b64, Base64.DEFAULT)); }
+    catch (Exception e) { return "ERR: " + e.getMessage(); }
+  }
+
+  @JavascriptInterface
+  public int getVersionCode() {
+    try {
+      PackageInfo pi = act.getPackageManager().getPackageInfo(act.getPackageName(), 0);
+      return Build.VERSION.SDK_INT >= 28 ? (int) pi.getLongVersionCode() : pi.versionCode;
+    } catch (Exception e) { return -1; }
+  }
+
+  @JavascriptInterface
+  public String getVersionName() {
+    try { return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName; }
+    catch (Exception e) { return ""; }
   }
 
   @JavascriptInterface

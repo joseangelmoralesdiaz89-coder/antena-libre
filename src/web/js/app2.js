@@ -24,6 +24,9 @@ function freqSelect() {
   BANDS.forEach(function (b) { o += opt(b[0], b[1], f); });
   return '<div class="row"><select data-ch="freq">' + o + '</select><input data-ch="custom" type="number" inputmode="decimal" placeholder="MHz" style="width:90px"></div><div class="muted small">λ = ' + (299792.458 / f).toFixed(1) + ' mm · ' + f + ' MHz</div>';
 }
+function planCard(id, f) {
+  return '<h3>' + tr('Plano de construcción (con cotas)', 'Construction plan (dimensioned)') + '</h3><div class="card plancard"><div class="plansvg" id="plan-box">' + AL.plans.sheet(id, f, { D: AS.D, Dmm: AS.canD }) + '</div><div class="btns" style="margin-top:8px"><button data-act="planZoom">' + tr('Ampliar / reducir', 'Zoom in / out') + '</button><button data-act="planSave">' + tr('Guardar plano (PNG)', 'Save plan (PNG)') + '</button></div><p class="muted small">' + tr('Todo en mm y cm, calculado para ' + f + ' MHz. El PNG se guarda en Descargas para imprimirlo.', 'All in mm and cm, computed for ' + f + ' MHz. The PNG is saved to Downloads for printing.') + '</p></div>';
+}
 function tabCard() {
   return '<div class="card ac tbc" data-act="tablita"><div class="ah"><b>' + tr('Alineación en tablita y presupuesto de enlace', 'Board alignment and link budget') + '</b><span class="gn">' + tr('Sin conector', 'No connector') + '</span></div><div class="muted small">' + tr('Simulador de giro y posición, balance antena + cable + acople, plano con cotas e historial de puntos óptimos.', 'Rotation and position simulator, antenna + cable + coupling budget, dimensioned plan and best-point history.') + '</div></div>';
 }
@@ -41,7 +44,7 @@ function detail() {
   h += '<button data-act="antBack">← ' + tr('Volver', 'Back') + '</button><h2 class="first">' + T(a.n) + '</h2>' + freqSelect();
   if (a.id === 'dish') h += '<div class="row"><span class="muted small">D:</span><select data-ch="dish">' + [0.6, 0.9, 1.2, 1.5].map(function (d) { return opt(d, d + ' m', AS.D); }).join('') + '</select></div>';
   if (a.id === 'cantenna') h += '<div class="row"><span class="muted small">' + tr('Mi bote mide (Ø interior, mm):', 'My can measures (inner Ø, mm):') + '</span><input data-ch="canD" type="number" inputmode="decimal" value="' + (AS.canD || '') + '" placeholder="' + Math.round(0.7 * 299792.458 / f) + '" style="width:90px"></div>';
-  h += AL.taller.photoHtml() + '<div class="card">' + b.svg + '</div>' + AL.taller.metaHtml(a.id, f);
+  h += planCard(a.id, f) + AL.taller.metaHtml(a.id, f);
   h += '<h3>' + tr('Rendimiento', 'Performance') + '</h3><div class="card rows"><div><span>' + tr('Ganancia', 'Gain') + '</span><b>' + b.g.toFixed(1) + ' dBi</b></div><div><span>' + tr('Haz', 'Beam') + '</span><b>' + b.bw + '</b></div></div>';
   h += '<h3>' + tr('Medidas exactas', 'Exact dimensions') + '</h3>' + tbl(b.head, b.rows);
   h += '<div class="card rows">' + b.facts.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>';
@@ -92,10 +95,19 @@ function moreHtml() {
     '<div class="card"><label class="muted small">' + tr('Clave OpenCelliD (gratis) para ubicar torres', 'OpenCelliD key (free) to locate towers') + '</label><input id="ocid" type="text" value="' + esc(LS.get('al_ocid', '')) + '" placeholder="pk.xxxxxxxx"><button data-act="saveKey" class="primary">' + tr('Guardar clave', 'Save key') + '</button><p class="muted small">' + tr('Regístrate en <a href="https://opencellid.org/">opencellid.org</a>, entra en tu perfil y copia el “API access token”. Solo se envía el identificador de celda a opencellid.org.', 'Sign up at <a href="https://opencellid.org/">opencellid.org</a>, open your profile and copy the “API access token”. Only the cell identifier is sent to opencellid.org.') + '</p></div>' +
     '<label class="chk"><input type="checkbox" id="awake" ' + (LS.get('al_awake', false) ? 'checked' : '') + '> ' + tr('Mantener pantalla encendida (monitoreo continuo)', 'Keep screen on (continuous monitoring)') + '</label><p class="muted small">' + tr('El registro de caídas y puntos funciona mientras la app esté abierta.', 'Outage and point logging works while the app is open.') + '</p>';
   if (MORE === 'about') return back + '<h2 class="first">Antena Libre v' + AL.CFG.version + '</h2><p>' + tr('App gratuita y sin anuncios para medir, entender y mejorar tu señal móvil en cualquier país.', 'Free, ad-free app to measure, understand and improve your mobile signal in any country.') + '</p>' +
-    '<h3>' + tr('Privacidad', 'Privacy') + '</h3><p class="muted">' + tr('Tus mediciones, caídas y ubicaciones se guardan solo en tu teléfono. La app no tiene cuentas ni servidores propios. Se conecta a internet únicamente para: teselas de mapa (OpenStreetMap, OpenTopoMap, Esri), la consulta opcional de torres a OpenCelliD (solo el identificador de celda y tu clave) y la prueba de velocidad (Cloudflare). Puedes borrar todo en Mapa → Borrar historial.', 'Your measurements, outages and locations stay on your phone. The app has no accounts or servers of its own. It goes online only for: map tiles (OpenStreetMap, OpenTopoMap, Esri), the optional tower lookup at OpenCelliD (cell identifier and your key only) and the speed test (Cloudflare). You can erase everything in Map → Clear history.') + '</p>' +
+    '<div class="card rows"><div><span>' + tr('Versión instalada', 'Installed version') + '</span><b>' + (A && A.getVersionName ? A.getVersionName() + ' (' + A.getVersionCode() + ')' : AL.CFG.version) + '</b></div><div><span>' + tr('Base de torres incluida', 'Bundled tower database') + '</span><b>' + (AL.towers.meta().map(function (m) { return esc(m.name) + ' · ' + m.n; }).join(', ') || '—') + '</b></div></div><button data-act="chkUpd" class="primary">' + tr('Buscar actualización', 'Check for updates') + '</button><div id="updMsg" class="muted small" style="margin:6px 0"></div><h3>' + tr('Privacidad', 'Privacy') + '</h3><p class="muted">' + tr('Tus mediciones, caídas y ubicaciones se guardan solo en tu teléfono. La app no tiene cuentas ni servidores propios. Se conecta a internet únicamente para: teselas de mapa (OpenStreetMap, OpenTopoMap, Esri), la consulta opcional de torres a OpenCelliD (solo el identificador de celda y tu clave) y la prueba de velocidad (Cloudflare). Puedes borrar todo en Mapa → Borrar historial.', 'Your measurements, outages and locations stay on your phone. The app has no accounts or servers of its own. It goes online only for: map tiles (OpenStreetMap, OpenTopoMap, Esri), the optional tower lookup at OpenCelliD (cell identifier and your key only) and the speed test (Cloudflare). You can erase everything in Map → Clear history.') + '</p>' +
     '<h3>' + tr('Límites', 'Limits') + '</h3><p class="muted">' + tr('Las distancias a torres y alcances son estimaciones. Las medidas de antenas son teóricas (simulación y fórmulas estándar); verifica con tu RSRP. Construir y montar antenas es bajo tu responsabilidad.', 'Tower distances and ranges are estimates. Antenna dimensions are theoretical (simulation and standard formulas); verify with your RSRP. Building and mounting antennas is your responsibility.') + '</p>' +
-    '<h3>' + tr('Créditos', 'Credits') + '</h3><p class="muted small">© OpenStreetMap contributors · OpenTopoMap · Esri · Leaflet · OpenCelliD (CC BY-SA 4.0) · Cloudflare</p>';
+    '<h3>' + tr('Créditos', 'Credits') + '</h3><p class="muted small">© OpenStreetMap contributors · OpenTopoMap · Esri · Leaflet · OpenCelliD (CC BY-SA 4.0): base de torres de ETECSA incluida · Cloudflare</p>';
   return '';
+}
+function chkUpd() {
+  var m = $('#updMsg'); if (!m) return; m.textContent = '…';
+  var cur = A && A.getVersionCode ? A.getVersionCode() : null, url = 'https://github.com/' + AL.CFG.repo + '/releases/latest/download/AntenaLibre.apk';
+  fetch('https://api.github.com/repos/' + AL.CFG.repo + '/releases/latest').then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
+    var mm = /vc=(\d+)/.exec(j.body || ''), latest = mm ? parseInt(mm[1], 10) : null;
+    if (latest != null && cur != null && latest <= cur) m.innerHTML = tr('Ya tienes la última versión (' + cur + ').', 'You already have the latest version (' + cur + ').');
+    else m.innerHTML = tr('Hay una versión nueva' + (latest ? ' (' + latest + ')' : '') + ': <a href="' + url + '">descargar e instalar</a>. Se instala encima y conserva tus datos.', 'A new version is available' + (latest ? ' (' + latest + ')' : '') + ': <a href="' + url + '">download and install</a>. It installs over the current one and keeps your data.');
+  }).catch(function () { m.innerHTML = tr('No se pudo consultar. Descarga manual: <a href="' + url + '">AntenaLibre.apk</a>', 'Could not check. Manual download: <a href="' + url + '">AntenaLibre.apk</a>'); });
 }
 function speedHist() {
   var h = LS.get('al_speed', []);
@@ -154,7 +166,14 @@ var ACT = {
   clear: function (e) { AL.clearHistory(e); },
   tset: function () { AL.comp.set(); }, tnow: function () { AL.comp.now(); }, tbest: function () { AL.comp.best(); }, tclr: function () { AL.comp.clr(); },
   ant: function (e) { AS.sel = e.dataset.id; AL.views.ant.render(); $('main').scrollTop = 0; },
-  phNext: function () { AL.taller.nextPhoto(); },
+  planZoom: function () { var b = $('#plan-box'); if (b) b.classList.toggle('zoom'); },
+  planSave: function () {
+    var sv = $('#plan-box svg'); if (!sv) return;
+    AL.plans.png(sv.outerHTML, 'plano-' + AS.sel + '-' + Math.round(freqNow()) + 'MHz.png', function (r) { AL.toast(r.indexOf('ERR') === 0 ? r : tr('Plano guardado en ', 'Plan saved in ') + r); });
+  },
+  aimTower: function (e) { var x = (S.near || [])[parseInt(e.dataset.i, 10)]; if (!x) return; LS.set('al_mtow', { lat: x.lat, lon: x.lon }); AL.core.recompute(); AL.comp.aim(); },
+  clearTower: function () { LS.del('al_mtow'); AL.core.recompute(); AL.toast(tr('Torre elegida quitada', 'Picked tower cleared')); },
+  chkUpd: function () { chkUpd(); },
   antBack: function () { AS.sel = null; AL.views.ant.render(); },
   tablita: function () { AS.sel = '__tab'; AL.views.ant.render(); $('main').scrollTop = 0; },
   more: function (e) { if (e.dataset.k === 'tablita') { AS.sel = '__tab'; AL.showTab('antenas'); return; } MORE = e.dataset.k; AL.views.more.render(); $('main').scrollTop = 0; },
@@ -196,5 +215,5 @@ function boot() {
 }
 fetch('../app/config.json').then(function (r) { return r.json(); }).then(function (c) {
   for (var k in c) { if (k === 'thresholds') { for (var t in c.thresholds) AL.CFG.thresholds[t] = c.thresholds[t]; } else AL.CFG[k] = c[k]; }
-}).catch(function () {}).then(boot);
+}).catch(function () {}).then(function () { AL.towers.load(AL.CFG.towerFiles || [], boot); });
 })(window.AL);

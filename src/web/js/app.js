@@ -125,18 +125,29 @@ AL.estimateNow = function () {
   S.est[k] = r; computeTower(); AL.toast(tr('Torre estimada con ' + r.n + ' mediciones (R² ' + r.r2.toFixed(2) + ')', 'Tower estimated from ' + r.n + ' readings (R² ' + r.r2.toFixed(2) + ')'));
   if (AL.views.map) AL.views.map.update(true);
 };
+function computeNear() {
+  var loc = S.loc || S.lastLoc;
+  S.near = (AL.towers && AL.towers.ready() && loc) ? AL.towers.nearest(loc, 6, 40) : [];
+}
 function computeTower() {
   var c = S.cell, loc = S.loc || S.lastLoc, s = S.sig; S.tow = null;
+  var mt = LS.get('al_mtow', null);
+  if (mt && loc) { S.tow = { lat: mt.lat, lon: mt.lon, src: 'manual', dist: AL.dist(loc, mt), bearing: AL.bearing(loc, mt) }; return; }
+  var k = c ? ck(c) : null, t = null, how = null, d;
+  if (c && AL.towers) { d = AL.towers.lookup(c); if (d) { t = d; how = 'db'; } }
+  if (!t && k && D.towers[k]) { t = D.towers[k]; how = t.src || 'ocid'; }
+  if (!t && k && S.est[k] && S.est[k].lat != null) { t = S.est[k]; how = 'est'; }
+  if (t && loc) { S.tow = { lat: t.lat, lon: t.lon, src: how, range: t.range, dist: AL.dist(loc, t), bearing: AL.bearing(loc, t) }; return; }
+  if (loc && S.near && S.near.length) { var n0 = S.near[0]; S.tow = { lat: n0.lat, lon: n0.lon, src: 'near', range: n0.range, dist: n0.dist, bearing: n0.bearing }; return; }
   if (!c || !s) return;
-  var k = ck(c), t = D.towers[k] || (S.est[k] && S.est[k].lat != null ? S.est[k] : null);
-  if (t && loc) { S.tow = { lat: t.lat, lon: t.lon, src: t.src, dist: AL.dist(loc, t), bearing: AL.bearing(loc, t) }; return; }
   if (c.ta != null && c.ta >= 0 && c.ta <= 1282) { S.tow = { src: 'ta', dist: c.ta * 78.12 }; return; }
   var rs = s.rsrp != null ? s.rsrp : null, f = S.freq && S.freq.f;
   if (rs != null && f) S.tow = { src: 'model', dist: AL.rangeFor(rs, f, 'suburban', 30, 1.5, 0, 0) * 1000 };
 }
 function srcName(t) {
   if (!t) return '';
-  return { ocid: tr('base de datos OpenCelliD', 'OpenCelliD database'), est: tr('estimada con tus mediciones', 'estimated from your readings'), ta: tr('timing advance de la red (≈)', 'network timing advance (≈)'), model: tr('modelo por potencia (muy aproximado)', 'power model (very rough)') }[t.src];
+  var r = t.range ? ' ±' + t.range + ' m' : '';
+  return { db: tr('base de torres incluida en la app' + r, 'tower database bundled in the app' + r), manual: tr('torre que elegiste', 'tower you picked'), near: tr('torre más cercana de la base incluida (aprox.)' + r, 'nearest tower in the bundled database (approx.)' + r), ocid: tr('base de datos OpenCelliD', 'OpenCelliD database'), est: tr('estimada con tus mediciones', 'estimated from your readings'), ta: tr('timing advance de la red (≈)', 'network timing advance (≈)'), model: tr('modelo por potencia (muy aproximado)', 'power model (very rough)') }[t.src];
 }
 
 // ---------- A cuál conectarte ----------
@@ -180,7 +191,7 @@ function tick() {
     else { S.good++; S.bad = 0; if (S.cur && S.good >= CFG.outageConfirm) endOutage(); }
     maybeSavePoint(s, l, why);
     if (S.cell && S.n % 5 === 1) lookupTower(S.cell);
-    computeTower(); S.reco = recommend();
+    computeNear(); computeTower(); S.reco = recommend();
   }
   render();
 }
@@ -224,6 +235,7 @@ AL.views.senal = {
       '<div class="card freq" data-m="band"><button class="i" data-act="info" data-m="band">i</button><div class="muted small">' + tr('Frecuencia / banda', 'Frequency / band') + '</div><div id="v-band" class="fq">--</div><div id="bandSub" class="muted small"></div><u></u></div>' +
       '<div class="grid">' + tile('sinr', 'SINR') + tile('rsrq', 'RSRQ') + tile('net', tr('Red', 'Network')) + tile('op', tr('Operador', 'Carrier')) + tile('reg', tr('Registro', 'Registration')) + tile('inet', 'Internet') + tile('gps', 'GPS') + tile('cell', tr('Celda', 'Cell')) + '</div>' +
       '<div class="card tw" data-m="tower"><button class="i" data-act="info" data-m="tower">i</button><div class="muted small">' + tr('Distancia a la torre', 'Distance to the tower') + '</div><div id="v-tower" class="fq">--</div><div id="towerSub" class="muted small"></div><u></u></div>' +
+      '<h2>' + tr('Torres cercanas (base incluida)', 'Nearby towers (bundled database)') + '</h2><div id="near" class="card"></div>' +
       '<div id="permbox" class="card warn hidden">' + tr('Faltan permisos de ubicación / teléfono para leer la señal completa.', 'Location / phone permissions are missing for full signal data.') + '<button class="primary" data-act="perms">' + tr('Conceder permisos', 'Grant permissions') + '</button></div>' +
       '<h2>' + tr('Consejos para mejorar ahora', 'Tips to improve now') + '</h2><div id="tips"></div>' +
       '<h2>' + tr('A cuál conectarte', 'Which one to connect to') + '</h2><div id="reco" class="card"></div>' +
@@ -250,6 +262,13 @@ AL.views.senal = {
     $('#v-cell').textContent = ce ? (ce.ci != null ? ce.ci : (ce.nci != null ? ce.nci : (ce.cid != null ? ce.cid : '--'))) + (ce.pci != null ? ' · PCI ' + ce.pci : '') : '--';
     var t = S.tow; $('#v-tower').textContent = t ? (t.src === 'ta' || t.src === 'model' ? '≈ ' : '') + AL.fmtDist(t.dist) + (t.bearing != null ? ' · ' + AL.card8(t.bearing) + ' ' + Math.round(t.bearing) + '°' : '') : '--';
     $('#towerSub').textContent = t ? srcName(t) : tr('Pon la clave OpenCelliD en Más → Ajustes o camina para estimarla', 'Add the OpenCelliD key in More → Settings or walk to estimate it');
+    var nr = S.near || [], nh = '';
+    if (!AL.towers || !AL.towers.ready()) nh = '<p class="muted small">' + tr('Base de torres no cargada.', 'Tower database not loaded.') + '</p>';
+    else if (!nr.length) nh = '<p class="muted small">' + tr('Sin torres a menos de 40 km o aún sin posición GPS.', 'No towers within 40 km or no GPS fix yet.') + '</p>';
+    else nh = nr.map(function (x, i) { return '<div class="cr2"><b>' + AL.fmtDist(x.dist) + '</b><span>' + AL.card8(x.bearing) + ' ' + Math.round(x.bearing) + '°</span><span>' + x.radios.join('/') + ' · ±' + x.range + ' m</span><button data-act="aimTower" data-i="' + i + '">' + tr('Apuntar', 'Aim') + '</button></div>'; }).join('');
+    if (LS.get('al_mtow', null)) nh += '<button data-act="clearTower" style="margin-top:6px">' + tr('Quitar torre elegida', 'Clear picked tower') + '</button>';
+    nh += '<p class="muted small">' + tr('Posiciones estimadas por la comunidad (OpenCelliD); el error típico es de ±1 km. Confirma con la Brújula y el RSRP.', 'Community-estimated positions (OpenCelliD); typical error is ±1 km. Confirm with the Compass and RSRP.') + '</p>';
+    $('#near').innerHTML = nh;
     $('#permbox').classList.toggle('hidden', !!(s.locPerm && s.phonePerm));
     var bn = $('#banner');
     if (S.cur) { bn.classList.remove('hidden'); bn.textContent = tr('Caída activa desde ', 'Outage since ') + AL.fmtDate(S.cur.start) + ' (' + AL.fmtDur(Date.now() - S.cur.start) + ') — ' + S.cur.reason; } else bn.classList.add('hidden');
@@ -341,6 +360,11 @@ AL.views.map = {
       if (loc) lay.line = Lf.polyline([[loc.lat, loc.lon], [t.lat, t.lon]], { color: '#f59e0b', weight: 3, dashArray: '6 6' }).addTo(map);
     } else if (t && t.src === 'ta' && loc) {
       lay.ring = Lf.circle([loc.lat, loc.lon], { radius: t.dist, color: '#f59e0b', weight: 2, dashArray: '6 6', fillOpacity: 0 }).addTo(map);
+    }
+    var nk = (S.near || []).map(function (x) { return x.lat.toFixed(4) + x.lon.toFixed(4); }).join('|');
+    if (force || nk !== S.nearKey) {
+      S.nearKey = nk; if (lay.nearG) map.removeLayer(lay.nearG); lay.nearG = Lf.layerGroup().addTo(map);
+      (S.near || []).forEach(function (x) { Lf.marker([x.lat, x.lon], { icon: Lf.divIcon({ className: '', html: '<div class="twn">📡</div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(lay.nearG).bindTooltip(AL.fmtDist(x.dist) + ' · ' + AL.card8(x.bearing) + ' · ' + x.radios.join('/') + ' · ±' + x.range + ' m'); });
     }
     var filt = S.mapFilter, n = D.points.length + '|' + D.outages.length + '|' + filt;
     if (force || n !== S.heatN) {
@@ -462,6 +486,6 @@ function render() {
   else if (S.tab === 'antenas' && AL.views.ant && AL.views.ant.live) AL.views.ant.live();
   if (!S.sig) AL.views.senal.update();
 }
-AL.core = { tick: tick, render: render, startHold: startHold, cancelHold: cancelHold, closeStale: closeStale, save: save, native: native, bestBin: bestBin, jsonAll: jsonAll };
+AL.core = { recompute: function () { computeNear(); computeTower(); }, tick: tick, render: render, startHold: startHold, cancelHold: cancelHold, closeStale: closeStale, save: save, native: native, bestBin: bestBin, jsonAll: jsonAll };
 AL.sx = function () { return { x: sx, y: sy }; };
 })(window.AL);
