@@ -35,21 +35,3 @@ ANTENA_PLANS.renderSheet = function(antenaId, freqMhz = 1800) {
     <ol style="margin:10px 0 0;padding-left:18px;font-size:13px;line-height:1.45">${stepsHtml}</ol>
   </div>`;
 };
-
-
-;(function(){
-  const fallbackHtml = '<div class="card" style="padding:12px"><h3>Plano técnico de respaldo (Antena Libre)</h3><p>Frecuencia: 1800 MHz · Impedancia: 50 Ω · Gap: 4-8 mm · Vivo (centro) y malla separados.</p><svg viewBox="0 0 360 130" width="100%"><line x1="30" y1="55" x2="172" y2="55" stroke="#c2410c" stroke-width="5"/><line x1="188" y1="55" x2="330" y2="55" stroke="#c2410c" stroke-width="5"/><line x1="176" y1="55" x2="176" y2="105" stroke="#0f172a" stroke-width="2.5"/><line x1="184" y1="55" x2="184" y2="105" stroke="#475569" stroke-width="2.4" stroke-dasharray="4 2"/><text x="180" y="30" text-anchor="middle" font-size="11" fill="#0f172a">Gap 4-8 mm · Coaxial 50 Ω</text></svg></div>';
-  function ensurePlansRendered(){
-    const targets = document.querySelectorAll('#tallerBody, #planBox, [data-tab="antenas"], #antenasView, .antenas-panel');
-    targets.forEach(el => {
-      if (!el) return;
-      const clean = (el.innerHTML || '').replace(/<!--.*?-->/gs, '').trim();
-      if (!clean || clean.length < 15) {
-        el.innerHTML = fallbackHtml;
-      }
-    });
-  }
-  window.addEventListener('DOMContentLoaded', () => setTimeout(ensurePlansRendered, 250));
-  window.addEventListener('click', () => setTimeout(ensurePlansRendered, 200));
-  setInterval(ensurePlansRendered, 1500);
-})();
