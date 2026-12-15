@@ -394,3 +394,24 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
     AL.plans.png = function(_, __, cb){ if (cb) cb('ERR: no disponible'); };
   }
 })(window.AL);
+
+
+;(function(AL){
+  if (!AL) return;
+  AL.plans = AL.plans || {};
+  var prevSheet = AL.plans.sheet;
+  var customImgs = {
+    'yagi5': 'img/guia_yagi5.jpg',
+    'gp': 'img/guia_gp.jpg'
+  };
+  AL.plans.sheet = function(id, freq, opts){
+    if (customImgs[id]) {
+      var f = freq || 1800;
+      return '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px;">' +
+        '<img src="' + customImgs[id] + '" alt="Plano ' + id + '" style="width:100%;height:auto;display:block;border-radius:6px;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">' +
+        '<div style="display:none;">' + (typeof prevSheet === 'function' ? prevSheet.call(AL.plans, id, f, opts) : '') + '</div>' +
+        '</div>';
+    }
+    return typeof prevSheet === 'function' ? prevSheet.call(AL.plans, id, freq, opts) : '';
+  };
+})(window.AL);
