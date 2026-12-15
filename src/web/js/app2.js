@@ -395,23 +395,46 @@ fetch('../app/config.json').then(function (r) { return r.json(); }).then(functio
   }
 })(window.AL);
 
-
 ;(function(AL){
   if (!AL) return;
   AL.plans = AL.plans || {};
-  var prevSheet = AL.plans.sheet;
-  var customImgs = {
-    'yagi5': 'img/guia_yagi5.jpg',
-    'gp': 'img/guia_gp.jpg'
-  };
-  AL.plans.sheet = function(id, freq, opts){
-    if (customImgs[id]) {
-      var f = freq || 1800;
-      return '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px;">' +
-        '<img src="' + customImgs[id] + '" alt="Plano ' + id + '" style="width:100%;height:auto;display:block;border-radius:6px;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">' +
-        '<div style="display:none;">' + (typeof prevSheet === 'function' ? prevSheet.call(AL.plans, id, f, opts) : '') + '</div>' +
-        '</div>';
+  function mmN(x){ return x < 100 ? x.toFixed(1) : String(Math.round(x)); }
+  function cmN(x){ return (x / 10).toFixed(2).replace(/\.?0+$/, ''); }
+  function fmtB(x){ return cmN(x) + ' cm (' + mmN(x) + ' mm)'; }
+
+  AL.plans.sheet = function(id, freq){
+    var key = id || 'yagi3';
+    var f = Number(freq) || 1842.5;
+    var l = 299792.458 / f;
+    var gap = 0.02 * l;
+    var chokeD = l / 3;
+    var body = '';
+
+    if (key === 'yagi3' || key === 'yagi5') {
+      var Y = (AL.YAGIS && AL.YAGIS[key]) || (key === 'yagi5'
+        ? { L: [0.50, 0.458, 0.435, 0.425, 0.415], X: [0, 0.18, 0.34, 0.56, 0.82] }
+        : { L: [0.495, 0.458, 0.432], X: [0, 0.20, 0.45] });
+      var boom = Y.X[Y.X.length - 1] * l;
+      var arm = (Y.L[1] * l - gap) / 2;
+      body = '<div style="font-weight:700;margin-bottom:4px;">' + key.toUpperCase() + ' · ' + f + ' MHz</div>' +
+        '<div class="small">Boom: ' + fmtB(boom) + ' · Activo: ' + fmtB(Y.L[1] * l) + ' (brazos ' + fmtB(arm) + ', gap ' + mmN(gap) + ' mm)</div>' +
+        '<div class="small">Choke: 3–4 vueltas Ø ≈ ' + fmtB(chokeD) + '</div>';
+    } else if (key === 'biquad') {
+      var sd = 0.249 * l, sp = 0.126 * l, W = 1.41 * l, Hh = 1.14 * l;
+      body = '<div style="font-weight:700;margin-bottom:4px;">BIQUAD · ' + f + ' MHz</div>' +
+        '<div class="small">Lado rombo: ' + fmtB(sd) + ' · Separación reflector: ' + fmtB(sp) + '</div>' +
+        '<div class="small">Reflector: ' + mmN(W) + ' × ' + mmN(Hh) + ' mm · Choke Ø ≈ ' + fmtB(chokeD) + '</div>';
+    } else {
+      var half = 0.47 * l, armS = (half - gap) / 2, qtr = 0.235 * l;
+      body = '<div style="font-weight:700;margin-bottom:4px;">' + key.toUpperCase() + ' · ' + f + ' MHz</div>' +
+        '<div class="small">λ/2 ≈ ' + fmtB(half) + ' (brazo ' + fmtB(armS) + ') · λ/4 ≈ ' + fmtB(qtr) + '</div>' +
+        '<div class="small">Gap: ' + mmN(gap) + ' mm · Choke Ø ≈ ' + fmtB(chokeD) + '</div>';
     }
-    return typeof prevSheet === 'function' ? prevSheet.call(AL.plans, id, freq, opts) : '';
+
+    return '<div style="background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:10px;">' + body + '</div>';
   };
+
+  if (typeof AL.plans.png !== 'function') {
+    AL.plans.png = function(_, __, cb){ if (cb) cb('ERR: no disponible'); };
+  }
 })(window.AL);
