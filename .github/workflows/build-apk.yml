@@ -38,11 +38,30 @@ jobs:
           fi
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+      - name: Verificar llave de firma
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storetype pkcs12 -storepass "$KEYSTORE_PASS" -alias antena > "$RUNNER_TEMP/kt.out" 2>&1; then
+            MSG=$(tr '\n' ' ' < "$RUNNER_TEMP/kt.out" | sed 's/%/%25/g' | cut -c1-400)
+            echo "::error title=Llave de firma invalida::La llave o su contrasena no sirven: $MSG"
+            exit 1
+          fi
+          echo "Llave de firma OK"
       - name: Compilar APK
         working-directory: android
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle assembleRelease --no-daemon --stacktrace > "$RUNNER_TEMP/gradle.log" 2>&1
+          RC=$?
+          tail -n 80 "$RUNNER_TEMP/gradle.log"
+          if [ $RC -ne 0 ]; then
+            MSG=$(grep -E -A6 "What went wrong|error:|Execution failed" "$RUNNER_TEMP/gradle.log" | head -16 | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-1000)
+            echo "::error title=Fallo de Gradle::$MSG"
+            exit $RC
+          fi
       - name: Preparar APK
         run: cp android/app/build/outputs/apk/release/app-release.apk AntenaLibre.apk
       - uses: actions/upload-artifact@v4
