@@ -25,7 +25,10 @@ function freqSelect() {
   return '<div class="row"><select data-ch="freq">' + o + '</select><input data-ch="custom" type="number" inputmode="decimal" placeholder="MHz" style="width:90px"></div><div class="muted small">λ = ' + (299792.458 / f).toFixed(1) + ' mm · ' + f + ' MHz</div>';
 }
 function planCard(id, f) {
-  return '<h3>' + tr('Plano de construcción (con cotas)', 'Construction plan (dimensioned)') + '</h3><div class="card plancard"><div class="plansvg" id="plan-box">' + AL.plans.sheet(id, f, { D: AS.D, Dmm: AS.canD }) + '</div><div class="btns" style="margin-top:8px"><button data-act="planZoom">' + tr('Ampliar / reducir', 'Zoom in / out') + '</button><button data-act="planSave">' + tr('Guardar plano (PNG)', 'Save plan (PNG)') + '</button></div><p class="muted small">' + tr('Todo en mm y cm, calculado para ' + f + ' MHz. El PNG se guarda en Descargas para imprimirlo.', 'All in mm and cm, computed for ' + f + ' MHz. The PNG is saved to Downloads for printing.') + '</p></div>';
+  var im = AL.plans.img(id, f);
+  var body = im ? '<img src="' + im.src + '" alt="plano">' : AL.plans.sheet(id, f, { D: AS.D, Dmm: AS.canD });
+  var note = im ? AL.plans.note(id, im.band) : tr('Todo en mm y cm, calculado para ' + f + ' MHz. El PNG se guarda en Descargas para imprimirlo.', 'All in mm and cm, computed for ' + f + ' MHz. The PNG is saved to Downloads for printing.');
+  return '<h3>' + tr('Plano de construcción (con cotas)', 'Construction plan (dimensioned)') + '</h3><div class="card plancard"><div class="plansvg" id="plan-box">' + body + '</div><div class="btns" style="margin-top:8px"><button data-act="planZoom">' + tr('Ampliar / reducir', 'Zoom in / out') + '</button><button data-act="planSave">' + tr('Guardar plano en Descargas', 'Save plan to Downloads') + '</button></div><p class="muted small">' + note + '</p></div>';
 }
 function tabCard() {
   return '<div class="card ac tbc" data-act="tablita"><div class="ah"><b>' + tr('Alineación en tablita y presupuesto de enlace', 'Board alignment and link budget') + '</b><span class="gn">' + tr('Sin conector', 'No connector') + '</span></div><div class="muted small">' + tr('Simulador de giro y posición, balance antena + cable + acople, plano con cotas e historial de puntos óptimos.', 'Rotation and position simulator, antenna + cable + coupling budget, dimensioned plan and best-point history.') + '</div></div>';
@@ -46,11 +49,14 @@ function detail() {
   if (a.id === 'cantenna') h += '<div class="row"><span class="muted small">' + tr('Mi bote mide (Ø interior, mm):', 'My can measures (inner Ø, mm):') + '</span><input data-ch="canD" type="number" inputmode="decimal" value="' + (AS.canD || '') + '" placeholder="' + Math.round(0.7 * 299792.458 / f) + '" style="width:90px"></div>';
   h += planCard(a.id, f) + AL.taller.metaHtml(a.id, f);
   h += '<h3>' + tr('Rendimiento', 'Performance') + '</h3><div class="card rows"><div><span>' + tr('Ganancia', 'Gain') + '</span><b>' + b.g.toFixed(1) + ' dBi</b></div><div><span>' + tr('Haz', 'Beam') + '</span><b>' + b.bw + '</b></div></div>';
-  h += '<h3>' + tr('Medidas exactas', 'Exact dimensions') + '</h3>' + tbl(b.head, b.rows);
-  h += '<div class="card rows">' + b.facts.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>';
-  h += AL.taller.shopHtml(a.id, f, { D: AS.D, Dmm: AS.canD });
-  h += '<h3>' + tr('Materiales', 'Materials') + '</h3><div class="card"><ul>' + b.mats.map(function (m) { return '<li><b>' + m[0] + ':</b> ' + m[1] + '</li>'; }).join('') + '</ul></div>';
-  h += AL.taller.buildHtml(a.id, f, { D: AS.D, Dmm: AS.canD }) + '<p class="muted small">' + b.note + '</p>';
+  var im = AL.plans.img(a.id, f);
+  if (!im) {
+    h += '<h3>' + tr('Medidas exactas', 'Exact dimensions') + '</h3>' + tbl(b.head, b.rows);
+    h += '<div class="card rows">' + b.facts.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>';
+    h += AL.taller.shopHtml(a.id, f, { D: AS.D, Dmm: AS.canD });
+    h += '<h3>' + tr('Materiales', 'Materials') + '</h3><div class="card"><ul>' + b.mats.map(function (m) { return '<li><b>' + m[0] + ':</b> ' + m[1] + '</li>'; }).join('') + '</ul></div>';
+  }
+  h += AL.taller.buildHtml(a.id, f, { D: AS.D, Dmm: AS.canD, img: !!im }) + (im ? '' : '<p class="muted small">' + b.note + '</p>');
   // cable
   var c = AL.CABLES[AS.cable], loss = AL.cableLoss(c, f, AS.len) + 2 * AL.CONN_LOSS, net = b.g - loss;
   h += '<h3>' + tr('Cable: tipo y longitud', 'Cable: type and length') + '</h3><div class="row"><select data-ch="cable">' + AL.CABLES.map(function (x, i) { return opt(i, x.id + ' (' + x.z + ' Ω)', AS.cable); }).join('') + '</select><input data-ch="len" type="number" inputmode="decimal" value="' + AS.len + '" style="width:80px"> m</div>';
@@ -168,6 +174,8 @@ var ACT = {
   ant: function (e) { AS.sel = e.dataset.id; AL.views.ant.render(); $('main').scrollTop = 0; },
   planZoom: function () { var b = $('#plan-box'); if (b) b.classList.toggle('zoom'); },
   planSave: function () {
+    var pim = $('#plan-box img');
+    if (pim) { AL.plans.saveImg(pim.getAttribute('src'), 'antena-libre-' + pim.getAttribute('src').split('/').pop(), function (r) { AL.toast(r.indexOf('ERR') === 0 ? r : tr('Plano guardado en ', 'Plan saved in ') + r); }); return; }
     var sv = $('#plan-box svg'); if (!sv) return;
     AL.plans.png(sv.outerHTML, 'plano-' + AS.sel + '-' + Math.round(freqNow()) + 'MHz.png', function (r) { AL.toast(r.indexOf('ERR') === 0 ? r : tr('Plano guardado en ', 'Plan saved in ') + r); });
   },

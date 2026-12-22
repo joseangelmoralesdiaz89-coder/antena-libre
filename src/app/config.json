@@ -1,5 +1,5 @@
 {
- "version": "0.4.0",
+ "version": "0.4.1",
  "pollMs": 2000,
  "pointEveryMs": 20000,
  "minMoveM": 25,

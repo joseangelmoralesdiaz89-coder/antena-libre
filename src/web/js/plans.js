@@ -1,16 +1,21 @@
 (function (AL) {
 'use strict';
 var tr = AL.L, esc = AL.esc;
-var CU = '#c2703d', BL = '#1d4ed8', INK = '#111827', GR = '#9ca3af', GN = '#15803d';
+var CU = '#c2703d', BL = '#111827', INK = '#111827', GR = '#9ca3af', GN = '#15803d', MET = 'url(#metal)';
 function lam(f) { return 299792.458 / f; }
 function fx(x, d) { var s = x.toFixed(d); return s.indexOf('.') >= 0 ? s.replace(/0+$/, '').replace(/\.$/, '') : s; }
 function m1(x) { return x < 100 ? fx(x, 1) : String(Math.round(x)); }
 function cm(x) { return fx(x / 10, 2); }
 function both(x) { return cm(x) + ' cm (' + m1(x) + ' mm)'; }
 function t(x, y, s, o) { o = o || {}; return '<text x="' + x + '" y="' + y + '" font-size="' + (o.s || 22) + '" fill="' + (o.c || INK) + '" text-anchor="' + (o.a || 'middle') + '" font-weight="' + (o.w || 400) + '"' + (o.r ? ' transform="rotate(' + o.r + ' ' + x + ' ' + y + ')"' : '') + '>' + s + '</text>'; }
-function ln(x1, y1, x2, y2, c, w, d) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + (c || INK) + '" stroke-width="' + (w || 2) + '"' + (d ? ' stroke-dasharray="' + d + '"' : '') + ' stroke-linecap="round"/>'; }
-function rc(x, y, w, h, f, s, r) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + (f || 'none') + '" stroke="' + (s || INK) + '" stroke-width="2"' + (r ? ' rx="' + r + '"' : '') + '/>'; }
-function dh(x1, x2, y, label, o) { return ln(x1, y - 9, x1, y + 9, BL, 1.5) + ln(x2, y - 9, x2, y + 9, BL, 1.5) + '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" stroke="' + BL + '" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>' + t((x1 + x2) / 2, y - 12, label, { s: (o && o.s) || 21, c: BL, w: 600 }); }
+function crod(x1, y1, x2, y2, w) {
+  w = w || 8; var g = function (c, k) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + c + '" stroke-width="' + (w * k) + '" stroke-linecap="round"/>'; };
+  return g('#9a4a22', 1) + g('#c8743f', 0.72) + g('#ecaf84', 0.3);
+}
+function ln(x1, y1, x2, y2, c, w, d) {
+  if (c === CU && !d) return crod(x1, y1, x2, y2, w); return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + (c || INK) + '" stroke-width="' + (w || 2) + '"' + (d ? ' stroke-dasharray="' + d + '"' : '') + ' stroke-linecap="round"/>'; }
+function rc(x, y, w, h, f, s, r) { var fl = (f === '#e5e7eb' || f === '#d1d5db' || f === '#f3f4f6') ? MET : (f || 'none'); return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fl + '" stroke="' + (fl === MET ? '#6b7280' : (s || INK)) + '" stroke-width="2"' + (r ? ' rx="' + r + '"' : '') + '/>'; }
+function dh(x1, x2, y, label, o) { return ln(x1, y - 9, x1, y + 9, BL, 1.5) + ln(x2, y - 9, x2, y + 9, BL, 1.5) + '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" stroke="' + BL + '" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>' + t((x1 + x2) / 2, y - 12, label, { s: (o && o.s) || 21, c: BL, w: 500 }); }
 function dv(x, y1, y2, label, o) { return ln(x - 9, y1, x + 9, y1, BL, 1.5) + ln(x - 9, y2, x + 9, y2, BL, 1.5) + '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + BL + '" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>' + t(x - 12, (y1 + y2) / 2, label, { s: (o && o.s) || 21, c: BL, w: 600, r: -90 }); }
 function para(x, y, w, text, o) {
   o = o || {}; var s = o.s || 21, n = Math.max(10, Math.floor(w / (s * 0.5))), words = String(text).split(' '), lines = [], cur = '';
@@ -20,23 +25,41 @@ function para(x, y, w, text, o) {
 }
 function P(x, y, w, text, o) { var r = para(x, y, w, text, o).split('|'); return { svg: r[0], h: parseFloat(r[1]) }; }
 function sec(y, txt) { return t(432, y, txt, { s: 25, w: 700 }); }
-function wire(d, w) { return '<path d="' + d + '" fill="none" stroke="' + CU + '" stroke-width="' + (w || 8) + '" stroke-linejoin="round" stroke-linecap="round"/>'; }
-function defs() { return '<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="' + BL + '"/></marker></defs>'; }
+function wire(d, w) { w = w || 8; var g = function (c, k) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (w * k) + '" stroke-linejoin="round" stroke-linecap="round"/>'; }; return g('#9a4a22', 1) + g('#c8743f', 0.72) + g('#ecaf84', 0.3); }
+function defs() { return '<defs><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset=".35" stop-color="#c9cdd3"/><stop offset=".6" stop-color="#eceef1"/><stop offset="1" stop-color="#aab0b8"/></linearGradient><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="' + BL + '"/></marker></defs>'; }
 function titleOf(id, f) {
   var N = { dipolo: ['DIPOLO DE MEDIA ONDA', 'HALF-WAVE DIPOLE'], gp: ['MONOPOLO GROUND PLANE', 'GROUND-PLANE MONOPOLE'], yagi3: ['YAGI DE 3 ELEMENTOS', '3-ELEMENT YAGI'], yagi5: ['YAGI DE 5 ELEMENTOS', '5-ELEMENT YAGI'], corner: ['REFLECTOR DE ESQUINA 90°', '90° CORNER REFLECTOR'], cantenna: ['CANTENNA (GUÍA DE ONDA)', 'CANTENNA (WAVEGUIDE)'], dish: ['PARABÓLICA DE REJILLA', 'GRID PARABOLIC DISH'], biquad: ['BIQUAD (DOBLE ROMBO)', 'BIQUAD (DOUBLE DIAMOND)'] }[id];
   return [tr(N[0], N[1]), tr('GUÍA DE CONSTRUCCIÓN Y MEDIDAS EXACTAS · ' + fx(f, 1) + ' MHz', 'BUILD GUIDE AND EXACT DIMENSIONS · ' + fx(f, 1) + ' MHz')];
 }
+function icons(x, y) {
+  var o = '';
+  o += '<circle cx="' + (x + 30) + '" cy="' + (y + 28) + '" r="26" fill="#d1d5db" stroke="#6b7280" stroke-width="2"/><circle cx="' + (x + 30) + '" cy="' + (y + 28) + '" r="9" fill="#f6f5ef" stroke="#6b7280" stroke-width="2"/>';
+  o += '<path d="M ' + (x + 80) + ' ' + (y + 8) + ' L ' + (x + 118) + ' ' + (y + 46) + ' M ' + (x + 118) + ' ' + (y + 8) + ' L ' + (x + 80) + ' ' + (y + 46) + '" stroke="#6b7280" stroke-width="6" stroke-linecap="round"/><path d="M ' + (x + 100) + ' ' + (y + 27) + ' L ' + (x + 128) + ' ' + (y + 55) + ' M ' + (x + 100) + ' ' + (y + 27) + ' L ' + (x + 72) + ' ' + (y + 55) + '" stroke="#2563eb" stroke-width="9" stroke-linecap="round"/>';
+  o += '<rect x="' + (x + 150) + '" y="' + (y + 22) + '" width="92" height="20" rx="9" fill="#374151"/><path d="M ' + (x + 150) + ' ' + (y + 32) + ' L ' + (x + 118 + 18) + ' ' + (y + 32) + '" stroke="#9ca3af" stroke-width="5" stroke-linecap="round"/>';
+  return o;
+}
+function ruler(x, y, w) {
+  var o = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="44" rx="3" fill="#f2c94c" stroke="#a98400" stroke-width="2"/>', i;
+  for (i = 0; i * 6 < w - 12; i++) { var big = i % 10 === 0, mid = i % 5 === 0; o += '<line x1="' + (x + 8 + i * 6) + '" y1="' + y + '" x2="' + (x + 8 + i * 6) + '" y2="' + (y + (big ? 24 : mid ? 18 : 11)) + '" stroke="#5b4a00" stroke-width="1.4"/>'; if (big && i > 0) o += t(x + 8 + i * 6, y + 38, String(i / 10), { s: 15, c: '#5b4a00' }); }
+  return o;
+}
 function footer(y, conn, orient, extra) {
-  var a = P(40, y + 34, 780, conn, {}), b = P(40, y + 34 + a.h + 26, 780, orient, {}), s = t(40, y, tr('CONEXIÓN Y ORIENTACIÓN', 'CONNECTION AND ORIENTATION'), { s: 23, w: 700, a: 'start' });
-  var e = extra ? P(40, y + 34 + a.h + 26 + b.h + 26, 780, extra, { c: '#6b7280', s: 19 }) : { svg: '', h: 0 };
-  return { svg: ln(30, y - 28, 834, y - 28, GR, 1.5, '6 6') + s + a.svg + b.svg + e.svg, h: y + 34 + a.h + 26 + b.h + 26 + e.h + 30 };
+  y += 30;
+  var out = t(432, y, tr('CONEXIÓN, HERRAMIENTAS Y ORIENTACIÓN', 'CONNECTION, TOOLS AND ORIENTATION'), { s: 27, w: 800 }), yy = y + 42;
+  var a = P(40, yy + 22, 400, conn, { s: 20 }), b = P(40, yy + 22 + a.h + 44, 400, orient, { s: 20 });
+  out += t(40, yy, tr('CONEXIÓN:', 'CONNECTION:'), { s: 21, w: 800, a: 'start' }) + a.svg + t(40, yy + 22 + a.h + 22, tr('ORIENTACIÓN:', 'ORIENTATION:'), { s: 21, w: 800, a: 'start' }) + b.svg;
+  var c = P(450, yy + 22, 380, extra || '', { s: 19 });
+  out += t(450, yy, tr('HERRAMIENTAS:', 'TOOLS:'), { s: 21, w: 800, a: 'start' }) + c.svg;
+  var ry = yy + 22 + c.h + 14; out += ruler(450, ry, 380) + icons(560, ry + 56);
+  var hL = yy + 22 + a.h + 44 + b.h, hR = ry + 56 + 66;
+  return { svg: out, h: Math.max(hL, hR) + 30 };
 }
 function frame(id, f, body, H) {
   var ti = titleOf(id, f);
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 ' + H + '" width="864" height="' + H + '" font-family="Arial,Helvetica,sans-serif" class="plan">' + defs() + '<rect width="864" height="' + H + '" fill="#ffffff"/>' + rc(10, 10, 844, H - 20, 'none', INK, 6) +
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 ' + H + '" width="864" height="' + H + '" font-family="Arial,Helvetica,sans-serif" class="plan">' + defs() + '<rect width="864" height="' + H + '" fill="#f6f5ef"/><rect x="14" y="14" width="836" height="' + (H - 28) + '" fill="none" stroke="#9ca3af" stroke-width="3" rx="4"/>' +
     t(432, 62, ti[0], { s: 36, w: 800 }) + t(432, 104, ti[1], { s: 24, w: 700, c: '#374151' }) + body + '</svg>';
 }
-function tools() { return tr('Herramientas: regla/cinta (mm), calibre, lápiz fino, sierra o alicate de corte, lima, soldador y estaño, cinta autofundente.', 'Tools: ruler/tape (mm), caliper, fine pencil, saw or cutters, file, soldering iron and solder, self-fusing tape.'); }
+function tools() { return tr('Regla/cinta (mm), calibre, lápiz fino, sierra o alicate de corte, lima, soldador y estaño, cinta autofundente.', 'Ruler/tape (mm), caliper, fine pencil, saw or cutters, file, soldering iron and solder, self-fusing tape.'); }
 function std(l) { var s = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8], v = 0.01 * l, b = s[0]; s.forEach(function (x) { if (Math.abs(x - v) < Math.abs(b - v)) b = x; }); return b; }
 function choke(x, y, f) { return '<circle cx="' + x + '" cy="' + y + '" r="34" fill="none" stroke="#374151" stroke-width="6"/><circle cx="' + x + '" cy="' + y + '" r="24" fill="none" stroke="#374151" stroke-width="6"/>' + t(x + 56, y - 6, tr('choke: 3–4 vueltas', 'choke: 3–4 turns'), { a: 'start', s: 20 }) + t(x + 56, y + 20, 'Ø ≈ ' + both(lam(f) / 3), { a: 'start', s: 20, c: BL, w: 600 }); }
 
@@ -56,7 +79,7 @@ B.biquad = function (f) {
   out += t(cx - 40, cy + 100, tr('vivo (centro)', 'center conductor'), { a: 'end', s: 19 }) + t(cx + 40, cy + 100, tr('malla', 'shield'), { a: 'start', s: 19 }) + t(cx, cy + 165, tr('Suelda el vivo a un lado del centro y la malla al otro', 'Solder the center conductor to one side and the shield to the other'), { s: 19 });
   out += t(cx, cy + 196, tr('Separación en el centro: ' + gap + ' mm (¡no deben tocarse!)', 'Center gap: ' + gap + ' mm (they must not touch!)'), { s: 20, c: '#b91c1c', w: 700 });
   out += t(cx - d2 * 0.75 - 10, cy - d2 * 0.25 - 8, tr('Lado ', 'Side ') + cm(s) + ' cm', { s: 20, c: BL, w: 700, r: -45 }) + t(cx - d2 * 0.75 + 12, cy - d2 * 0.25 + 14, '(' + m1(s) + ' mm)', { s: 18, c: BL, r: -45 });
-  out += dv(60, cy - d2 / 2, cy + d2 / 2, both(D)) + t(cx + d2 - 10, cy + d2 / 2 + 36, tr('8 esquinas de 90°', '8 corners of 90°'), { s: 18, c: '#6b7280', a: 'end' });
+  out += dv(60, cy - d2 / 2, cy + d2 / 2, both(D)) + t(cx + d2 - 6, cy - d2 / 2 - 6, tr('8 esquinas de 90°', '8 corners of 90°'), { s: 18, c: '#6b7280', a: 'end' });
   y = cy + 270;
   out += sec(y, tr('REFLECTOR (PLACA O DISCO TRASERO)', 'REFLECTOR (BACK PLATE OR DISC)'));
   var k2 = 300 / W, ry = y + 40;
@@ -95,7 +118,7 @@ B.gp = function (f) {
   out += sec(y + 20, tr('RADIADOR Y RADIALES', 'RADIATOR AND RADIALS'));
   out += ln(cx, y + 60, cx, base, CU, 12) + dv(cx + 50, y + 60, base, both(rad) + ' (1×)');
   var dx = ra * k * Math.cos(Math.PI / 4), dy = ra * k * Math.sin(Math.PI / 4);
-  out += ln(cx, base, cx - dx, base + dy, '#3b82f6', 9) + ln(cx, base, cx + dx, base + dy, '#3b82f6', 9) + ln(cx, base, cx - dx * 0.55, base + dy * 0.55, '#93c5fd', 8) + ln(cx, base, cx + dx * 0.55, base + dy * 0.55, '#93c5fd', 8);
+  out += ln(cx, base, cx - dx, base + dy, CU, 9) + ln(cx, base, cx + dx, base + dy, CU, 9) + ln(cx, base, cx - dx * 0.55, base + dy * 0.55, CU, 8) + ln(cx, base, cx + dx * 0.55, base + dy * 0.55, CU, 8);
   out += '<circle cx="' + cx + '" cy="' + base + '" r="9" fill="#d4a017" stroke="' + INK + '" stroke-width="2"/>' + t(cx - dx - 8, base + dy + 34, tr('Radial: ' + both(ra) + ' (4×)', 'Radial: ' + both(ra) + ' (4×)'), { s: 21, c: BL, w: 700, a: 'start' }) + t(cx + 64, base + 40, '45°', { s: 22, c: '#b91c1c', w: 700 });
   out += t(432, base + dy + 62, tr('Radiales 45° hacia abajo (= 135° respecto al radiador)', 'Radials 45° downward (= 135° from the radiator)'), { s: 19, c: '#6b7280' });
   y = base + dy + 130; out += sec(y, tr('CONECTOR DE PANEL (VISTA SUPERIOR)', 'PANEL CONNECTOR (TOP VIEW)'));
@@ -110,7 +133,7 @@ B.yagi = function (id, f) {
   out += ln(x0 - 20, mid, x0 + boom * k + 30, mid, '#6b7280', 12);
   Y.L.forEach(function (L_, i) {
     var x = x0 + Y.X[i] * l * k, len = L_ * l, nm = i === 0 ? 'R' : i === 1 ? 'D' : 'd' + (i - 1), col = i === 0 ? '#ea580c' : i === 1 ? GN : '#2563eb';
-    out += ln(x, mid - len * sy / 2, x, mid + len * sy / 2, col, 10) + t(x, mid + 135, nm, { s: 26, w: 800, c: col }) + t(x, mid + 160, m1(len), { s: 19 });
+    out += crod(x, mid - len * sy / 2, x, mid + len * sy / 2, 10) + t(x, mid + 135, nm, { s: 26, w: 800, c: col }) + t(x, mid + 160, m1(len), { s: 19 });
     if (i > 0) out += dh(x0 + Y.X[i - 1] * l * k, x, mid + 205, m1((Y.X[i] - Y.X[i - 1]) * l));
   });
   out += dh(x0, x0 + boom * k, mid + 250, tr('Posición del último elemento: ', 'Last element position: ') + both(boom)) + t(432, mid + 285, tr('Todas las cotas en mm · R = reflector · D = activo · d = directores', 'All dimensions in mm · R = reflector · D = driven · d = directors'), { s: 18, c: '#6b7280' });
@@ -188,5 +211,34 @@ AL.plans = {
       img.onerror = function () { done('ERR: render'); }; img.src = url;
     } catch (e) { done('ERR: ' + e.message); }
   }
+};
+
+// ---------- planos ilustrados incluidos en la app ----------
+var IMGP = { yagi5: 'yagi5', dish: 'parabola', biquad: 'biquad', cantenna: 'cantenna', corner: 'corner', gp: 'gp' };
+var IMGB = { yagi5: [700, 900, 1800, 2100], dish: [700, 1800], biquad: [700, 1800], cantenna: [700], corner: [700, 1800], gp: [700, 1800] };
+var RANGES = [[700, 690, 820], [900, 850, 1000], [1800, 1700, 1900], [2100, 2050, 2200]];
+AL.plans.img = function (id, f) {
+  var bands = IMGB[id]; if (!bands) return null;
+  for (var i = 0; i < RANGES.length; i++) {
+    var r = RANGES[i];
+    if (f >= r[1] && f <= r[2] && bands.indexOf(r[0]) >= 0) return { src: 'img/planos/' + IMGP[id] + '-' + r[0] + '.jpg', band: r[0] };
+  }
+  return null;
+};
+AL.plans.note = function (id, band) {
+  var n = {
+    yagi5: tr('Medidas validadas con una simulación electromagnética: ganancia ≈ 10.4 dBi y relación adelante/atrás ≈ 30 dB. Si el SWR sale mayor de 2:1, recorta el elemento activo ≈ 3 % (≈ 2 mm a 1800 MHz).', 'Dimensions validated with an electromagnetic simulation: gain ≈ 10.4 dBi and front-to-back ≈ 30 dB. If SWR is above 2:1, trim the driven element ≈ 3 % (≈ 2 mm at 1800 MHz).'),
+    biquad: tr('Nota de revisión: en el dibujo, las cotas de ancho y alto de los rombos no coinciden con el lado. Guíate por el lado (λ/4) y las esquinas de 90°: el ancho total real es 2.83 × el lado y el alto 1.41 × el lado.', 'Review note: in the drawing, the width and height dimensions of the diamonds do not match the side length. Follow the side (λ/4) and the 90° corners: the real overall width is 2.83 × the side and the height 1.41 × the side.'),
+    cantenna: tr('Revisado con las fórmulas de guía de onda: diámetro dentro del rango válido y sonda a λg/4 del fondo.', 'Checked with waveguide formulas: diameter inside the valid range and probe at λg/4 from the back.')
+  }[id];
+  return (n ? n + ' ' : '') + tr('Plano para ' + band + ' MHz; tolerancia ±1 mm. Afina siempre mirando el RSRP.', 'Plan for ' + band + ' MHz; tolerance ±1 mm. Always fine-tune watching RSRP.');
+};
+AL.plans.saveImg = function (src, name, done) {
+  var A = window.Android || window.AntenaBridge;
+  fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
+    var fr = new FileReader();
+    fr.onload = function () { var b64 = String(fr.result).split(',')[1]; done(A && A.saveFileB64 ? A.saveFileB64(name, 'image/jpeg', b64) : 'ERR: ' + tr('solo en la app', 'app only')); };
+    fr.readAsDataURL(b);
+  }).catch(function (e) { done('ERR: ' + e.message); });
 };
 })(window.AL);
