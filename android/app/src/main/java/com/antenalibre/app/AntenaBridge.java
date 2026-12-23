@@ -621,4 +621,15 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
       return "{}";
     }
   }
+
+    @android.webkit.JavascriptInterface
+    public void pickTowersFile() {
+        try {
+            android.content.Context c = getContext();
+            if (c instanceof MainActivity) {
+                final MainActivity a = (MainActivity) c;
+                a.runOnUiThread(new Runnable() { @Override public void run() { a.alOpenFilePicker(); } });
+            }
+        } catch (Exception ignored) {}
+    }
 }
