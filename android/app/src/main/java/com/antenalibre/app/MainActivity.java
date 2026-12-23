@@ -107,4 +107,39 @@ public class MainActivity extends AppCompatActivity {
             if (!req.isEmpty()) requestPermissions(req.toArray(new String[0]), 4041);
         }
     }
+
+    public static android.webkit.ValueCallback<android.net.Uri[]> alFileCb;
+    public static final int AL_FILE_REQ = 4099;
+    public void alOpenFilePicker() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(android.content.Intent.createChooser(i, "Elegir 368.csv o JSON"), AL_FILE_REQ);
+    }
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == AL_FILE_REQ) {
+            android.net.Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+            if (alFileCb != null) {
+                alFileCb.onReceiveValue(uri != null ? new android.net.Uri[]{uri} : null);
+                alFileCb = null;
+            }
+            if (uri != null && web != null) {
+                new Thread(() -> {
+                    try (java.io.InputStream is = getContentResolver().openInputStream(uri);
+                         java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8))) {
+                        StringBuilder sb = new StringBuilder();
+                        String line; int n = 0;
+                        while ((line = br.readLine()) != null && n < 25000) { sb.append(line).append("\\n"); n++; }
+                        String q = org.json.JSONObject.quote(sb.toString());
+                        runOnUiThread(() -> web.evaluateJavascript("window.LibreNativeImport && window.LibreNativeImport(" + q + ");", null);
+                    } catch (Exception e) {
+                        String err = org.json.JSONObject.quote(e.getMessage());
+                        runOnUiThread(() -> web.evaluateJavascript("window.LibreNativeImportError && window.LibreNativeImportError(" + err + ");", null);
+                    }
+                }).start();
+            }
+        }
+    }
 }
