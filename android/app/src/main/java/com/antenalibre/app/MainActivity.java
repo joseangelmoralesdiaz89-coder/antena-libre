@@ -133,10 +133,10 @@ public class MainActivity extends AppCompatActivity {
                         String line; int n = 0;
                         while ((line = br.readLine()) != null && n < 25000) { sb.append(line).append("\\n"); n++; }
                         String q = org.json.JSONObject.quote(sb.toString());
-                        runOnUiThread(() -> web.evaluateJavascript("window.LibreNativeImport && window.LibreNativeImport(" + q + ");", null);
+                        runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("window.LibreNativeImport && window.LibreNativeImport(" + q + ");", null; } });
                     } catch (Exception e) {
                         String err = org.json.JSONObject.quote(e.getMessage());
-                        runOnUiThread(() -> web.evaluateJavascript("window.LibreNativeImportError && window.LibreNativeImportError(" + err + ");", null);
+                        runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("window.LibreNativeImportError && window.LibreNativeImportError(" + err + ");", null; } });
                     }
                 }).start();
             }
