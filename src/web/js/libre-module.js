@@ -40,13 +40,32 @@
     }).filter(t => !Number.isNaN(t.lat) && !Number.isNaN(t.lon) && (t.lat !== 0 || t.lon !== 0));
   }
 
+  function importRawText(raw, msgEl) {
+    const trimmed = (raw || "").trim();
+    if (!trimmed) {
+      msgEl.textContent = "Archivo o texto vacío.";
+      return;
+    }
+    let towers = [];
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      const parsed = JSON.parse(trimmed);
+      towers = Array.isArray(parsed) ? parsed : (parsed.towers || parsed.data || []);
+    } else {
+      towers = parseCsvTowers(trimmed);
+    }
+    const current = JSON.parse(localStorage.getItem("al_custom_towers") || "[]");
+    const merged = current.concat(towers);
+    localStorage.setItem("al_custom_towers", JSON.stringify(merged));
+    window.dispatchEvent(new CustomEvent("antena-towers-imported", { detail: { count: towers.length, total: merged.length } }));
+    msgEl.textContent = `Importadas ${towers.length} torres (total local: ${merged.length}).`;
+  }
+
   function mount() {
     ["libre-module-panel", "libre-tab-etecsa", "libre-tab-btn", "libre-fab-btn"].forEach(id => {
       const old = document.getElementById(id);
       if (old) old.remove();
     });
 
-    // Botón flotante limpio: NO modifica el layout ni las 5 pestañas originales
     const fab = document.createElement("button");
     fab.id = "libre-fab-btn";
     fab.type = "button";
@@ -54,7 +73,6 @@
     fab.style.cssText = "position:fixed;right:12px;bottom:76px;z-index:9998;padding:9px 14px;border-radius:999px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;font:600 12px/1 sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.45);";
     document.body.appendChild(fab);
 
-    // Panel superpuesto (modal) que nunca oculta ni altera la app original
     const modal = document.createElement("div");
     modal.id = "libre-tab-etecsa";
     modal.style.cssText = "display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.82);padding:16px;overflow-y:auto;box-sizing:border-box;font-family:sans-serif;";
@@ -70,11 +88,14 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
           <button type="button" id="al-on" style="padding:8px 10px;border-radius:8px;border:1px solid #22c55e;background:#14532d;color:#fff;">Aviso 4G ON</button>
           <button type="button" id="al-off" style="padding:8px 10px;border-radius:8px;border:1px solid #ef4444;background:#7f1d1d;color:#fff;">Aviso 4G OFF</button>
-          <label style="padding:8px 10px;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer;font-size:13px;">
-            Importar torres (JSON/CSV)
-            <input id="al-import-file" type="file" accept=".json,.csv,application/json,text/csv" style="display:none;" />
-          </label>
+          <button type="button" id="al-import-btn" style="padding:8px 10px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-size:13px;">Importar torres (JSON/CSV)</button>
+          <button type="button" id="al-paste-toggle" style="padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:13px;">Pegar CSV/JSON</button>
           <button type="button" id="al-wipe" style="padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;">Borrar historial</button>
+        </div>
+        <input id="al-import-file" type="file" accept="*/*" style="display:none;" />
+        <div id="al-paste-box" style="display:none;margin-bottom:12px;">
+          <textarea id="al-paste-text" rows="4" placeholder="Pega aquí el contenido de 368.csv o JSON..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;color:#0f172a;background:#fff;"></textarea>
+          <button type="button" id="al-paste-run" style="margin-top:6px;padding:7px 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;">Cargar pegado</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <input id="al-exp-date" type="datetime-local" style="padding:6px;border-radius:6px;color:#0f172a;background:#fff;" />
@@ -85,6 +106,9 @@
     `;
     document.body.appendChild(modal);
 
+    const msgEl = modal.querySelector("#al-msg");
+    const fileInput = modal.querySelector("#al-import-file");
+
     fab.onclick = () => { modal.style.display = "block"; };
     modal.querySelector("#al-close").onclick = () => { modal.style.display = "none"; };
     modal.addEventListener("click", (e) => { if (e.target === modal) modal.style.display = "none"; });
@@ -92,44 +116,49 @@
     modal.querySelectorAll("[data-c]").forEach(b => b.onclick = () => dial(b.dataset.c));
     modal.querySelector("#al-on").onclick = () => {
       if (window.AntenaBridge && AntenaBridge.startSignalWatch) AntenaBridge.startSignalWatch();
-      modal.querySelector("#al-msg").textContent = "Aviso 4G activado en segundo plano.";
+      msgEl.textContent = "Aviso 4G activado en segundo plano.";
     };
     modal.querySelector("#al-off").onclick = () => {
       if (window.AntenaBridge && AntenaBridge.stopSignalWatch) AntenaBridge.stopSignalWatch();
-      modal.querySelector("#al-msg").textContent = "Aviso 4G detenido.";
+      msgEl.textContent = "Aviso 4G detenido.";
     };
     modal.querySelector("#al-wipe").onclick = () => {
       localStorage.removeItem("al_signal_samples");
       localStorage.removeItem("al_user_tracks");
-      modal.querySelector("#al-msg").textContent = "Historial borrado. Torres intactas.";
+      msgEl.textContent = "Historial borrado. Torres intactas.";
     };
     modal.querySelector("#al-chk").onclick = () => {
       const v = modal.querySelector("#al-exp-date").value;
-      if (!v) { modal.querySelector("#al-msg").textContent = "Elige fecha y hora."; return; }
+      if (!v) { msgEl.textContent = "Elige fecha y hora."; return; }
       const h = Math.round((new Date(v) - Date.now()) / 36e5);
-      modal.querySelector("#al-msg").textContent = h <= 0 ? "Paquete vencido." : `Quedan ~${h} h.`;
+      msgEl.textContent = h <= 0 ? "Paquete vencido." : `Quedan ~${h} h.`;
     };
-    modal.querySelector("#al-import-file").addEventListener("change", async (e) => {
+
+    modal.querySelector("#al-import-btn").onclick = () => {
+      fileInput.value = "";
+      fileInput.click();
+    };
+    fileInput.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       try {
-        const raw = await file.text();
-        let towers = [];
-        if (file.name.toLowerCase().endsWith(".json")) {
-          const parsed = JSON.parse(raw);
-          towers = Array.isArray(parsed) ? parsed : (parsed.towers || parsed.data || []);
-        } else {
-          towers = parseCsvTowers(raw);
-        }
-        const current = JSON.parse(localStorage.getItem("al_custom_towers") || "[]");
-        const merged = current.concat(towers);
-        localStorage.setItem("al_custom_towers", JSON.stringify(merged));
-        window.dispatchEvent(new CustomEvent("antena-towers-imported", { detail: { count: towers.length, total: merged.length } }));
-        modal.querySelector("#al-msg").textContent = `Importadas ${towers.length} torres (total local: ${merged.length}).`;
+        importRawText(await file.text(), msgEl);
       } catch (err) {
-        modal.querySelector("#al-msg").textContent = "Error al importar: " + err.message;
+        msgEl.textContent = "Error al importar: " + err.message;
       }
     });
+
+    const pasteBox = modal.querySelector("#al-paste-box");
+    modal.querySelector("#al-paste-toggle").onclick = () => {
+      pasteBox.style.display = pasteBox.style.display === "none" ? "block" : "none";
+    };
+    modal.querySelector("#al-paste-run").onclick = () => {
+      try {
+        importRawText(modal.querySelector("#al-paste-text").value, msgEl);
+      } catch (err) {
+        msgEl.textContent = "Error al cargar: " + err.message;
+      }
+    };
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
