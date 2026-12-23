@@ -22,7 +22,6 @@ public class MainActivity extends AppCompatActivity {
     super.onCreate(savedInstanceState);
         ensureWatchPermissions();
     setContentView(R.layout.activity_main);
-        try { android.webkit.WebView w = findViewById(android.R.id.content).findViewWithTag("webview"); if (w != null) sWebView = w; } catch (Exception ignored) {}
     web = findViewById(R.id.webview);
     bridge = new AntenaBridge(this);
     bridge.setWebView(web);
@@ -133,4 +132,15 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+
+    public static android.webkit.WebView sWebView;
+    public static android.webkit.ValueCallback<android.net.Uri[]> sFileCb;
+    public static final int AL_PICK_TOWERS_REQ = 4099;
+
+    public void openTowersPicker() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, AL_PICK_TOWERS_REQ);
+    }
 }
