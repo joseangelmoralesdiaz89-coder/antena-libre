@@ -644,3 +644,4 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         act.startActivity(i);
 }
+}
