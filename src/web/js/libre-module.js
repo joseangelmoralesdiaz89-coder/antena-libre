@@ -45,7 +45,7 @@
   function saveTowersText(raw, msgEl) {
     const trimmed = (raw || "").trim();
     if (!trimmed) {
-      if (msgEl) msgEl.textContent = "Archivo o texto vacío.";
+      if (msgEl) msgEl.textContent = "Pega primero el contenido de 368.csv o JSON.";
       return;
     }
     let towers = [];
@@ -90,12 +90,10 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
           <button type="button" id="al-on" style="padding:8px 10px;border-radius:8px;border:1px solid #22c55e;background:#14532d;color:#fff;">Aviso 4G ON</button>
           <button type="button" id="al-off" style="padding:8px 10px;border-radius:8px;border:1px solid #ef4444;background:#7f1d1d;color:#fff;">Aviso 4G OFF</button>
-          <button type="button" id="al-import-btn" style="padding:8px 10px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-size:13px;">Importar torres (JSON/CSV)</button>
-          <button type="button" id="al-paste-toggle" style="padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:13px;">Pegar CSV/JSON</button>
+          <button type="button" id="al-import-btn" style="padding:8px 10px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-size:13px;">Importar torres (pegar CSV/JSON)</button>
           <button type="button" id="al-wipe" style="padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;">Borrar historial</button>
         </div>
-        <input id="al-import-file" type="file" accept="*/*" style="display:none;" />
-        <div id="al-paste-box" style="display:none;margin-bottom:12px;">
+        <div id="al-paste-box" style="display:block;margin-bottom:12px;">
           <textarea id="al-paste-text" rows="4" placeholder="Pega aquí el contenido de 368.csv o JSON..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;color:#0f172a;background:#fff;"></textarea>
           <button type="button" id="al-paste-run" style="margin-top:6px;padding:7px 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;">Cargar pegado</button>
         </div>
@@ -103,21 +101,14 @@
           <input id="al-exp-date" type="datetime-local" style="padding:6px;border-radius:6px;color:#0f172a;background:#fff;" />
           <button type="button" id="al-chk" style="padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;">Ver paquete</button>
         </div>
-        <div id="al-msg" style="margin-top:10px;font-size:13px;color:#cbd5e1;"></div>
+        <div id="al-msg" style="margin-top:10px;font-size:13px;color:#cbd5e1;">WebView sin selector nativo: usa el cuadro de arriba para cargar 368.csv.</div>
       </div>
     `;
     document.body.appendChild(modal);
 
     const msgEl = modal.querySelector("#al-msg");
-    const fileInput = modal.querySelector("#al-import-file");
-
-    window.LibreNativeImport = (txt) => {
-      try { saveTowersText(txt, msgEl); }
-      catch (e) { msgEl.textContent = "Error al importar: " + e.message; }
-    };
-    window.LibreNativeImportError = (err) => {
-      msgEl.textContent = "No se pudo leer el archivo: " + err;
-    };
+    const pasteBox = modal.querySelector("#al-paste-box");
+    const pasteText = modal.querySelector("#al-paste-text");
 
     fab.onclick = () => { modal.style.display = "block"; };
     modal.querySelector("#al-close").onclick = () => { modal.style.display = "none"; };
@@ -143,28 +134,13 @@
       const h = Math.round((new Date(v) - Date.now()) / 36e5);
       msgEl.textContent = h <= 0 ? "Paquete vencido." : `Quedan ~${h} h.`;
     };
-
     modal.querySelector("#al-import-btn").onclick = () => {
-      if (window.AntenaBridge && typeof AntenaBridge.pickTowersFile === "function") {
-        AntenaBridge.pickTowersFile();
-        return;
-      }
-      fileInput.value = "";
-      fileInput.click();
-    };
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      try { saveTowersText(await file.text(), msgEl); }
-      catch (err) { msgEl.textContent = "Error al importar: " + err.message; }
-    });
-
-    const pasteBox = modal.querySelector("#al-paste-box");
-    modal.querySelector("#al-paste-toggle").onclick = () => {
-      pasteBox.style.display = pasteBox.style.display === "none" ? "block" : "none";
+      pasteBox.style.display = "block";
+      pasteText.focus();
+      msgEl.textContent = "Pega el CSV/JSON en el cuadro y toca Cargar pegado.";
     };
     modal.querySelector("#al-paste-run").onclick = () => {
-      try { saveTowersText(modal.querySelector("#al-paste-text").value, msgEl); }
+      try { saveTowersText(pasteText.value, msgEl); }
       catch (err) { msgEl.textContent = "Error al cargar: " + err.message; }
     };
   }
