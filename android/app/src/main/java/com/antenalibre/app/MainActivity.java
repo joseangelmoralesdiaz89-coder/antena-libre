@@ -20,6 +20,7 @@ public class MainActivity extends AppCompatActivity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+        ensureWatchPermissions();
     setContentView(R.layout.activity_main);
     web = findViewById(R.id.webview);
     bridge = new AntenaBridge(this);
@@ -94,4 +95,16 @@ public class MainActivity extends AppCompatActivity {
     super.onSaveInstanceState(out);
     web.saveState(out);
   }
+
+    private void ensureWatchPermissions() {
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            java.util.List<String> req = new java.util.ArrayList<>();
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                req.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                req.add(android.Manifest.permission.POST_NOTIFICATIONS);
+            if (!req.isEmpty()) requestPermissions(req.toArray(new String[0]), 4041);
+        }
+    }
 }

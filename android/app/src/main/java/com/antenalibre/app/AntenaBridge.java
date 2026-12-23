@@ -621,4 +621,27 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
       return "{}";
     }
   }
+
+    @android.webkit.JavascriptInterface
+    public void startSignalWatch() {
+        android.content.Context ctx = activity.getApplicationContext();
+        android.content.Intent i = new android.content.Intent(ctx, SignalWatchService.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
+        else ctx.startService(i);
+    }
+
+    @android.webkit.JavascriptInterface
+    public void stopSignalWatch() {
+        android.content.Context ctx = activity.getApplicationContext();
+        ctx.stopService(new android.content.Intent(ctx, SignalWatchService.class));
+    }
+
+    @android.webkit.JavascriptInterface
+    public void dialUssd(String code) {
+        if (code == null || code.isEmpty()) return;
+        String uri = "tel:" + android.net.Uri.encode(code);
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse(uri));
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        activity.startActivity(i);
+    }
 }
