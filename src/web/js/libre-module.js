@@ -33,9 +33,14 @@
     }).filter(t => Number.isFinite(t.lat) && Number.isFinite(t.lon) && (t.lat !== 0 || t.lon !== 0));
   }
 
-  function saveTowers(raw, msgEl) {
+  function getTotal() {
+    try { return JSON.parse(localStorage.getItem("al_custom_towers") || "[]").length; }
+    catch (_) { return 0; }
+  }
+
+  function saveTowers(raw, msgEl, titleEl) {
     const txt = (raw || "").trim();
-    if (!txt) { msgEl.textContent = "Pega el contenido de 368.csv o JSON primero."; return; }
+    if (!txt) { msgEl.textContent = "Archivo vacío o sin pegar."; return; }
     let towers = [];
     if (txt.startsWith("{") || txt.startsWith("[")) {
       const p = JSON.parse(txt);
@@ -49,6 +54,7 @@
     KEYS.forEach(k => localStorage.setItem(k, JSON.stringify(merged)));
     window.__LIBRE_IMPORTED_TOWERS__ = merged;
     window.dispatchEvent(new CustomEvent("antena-towers-imported", { detail: { count: towers.length, total: merged.length, towers: merged } }));
+    if (titleEl) titleEl.textContent = "ETECSA & Torres (" + merged.length + ")";
     msgEl.textContent = "OK: +" + towers.length + " torres (total: " + merged.length + ").";
   }
 
@@ -62,10 +68,10 @@
     const modal = document.createElement("div");
     modal.id = "libre-tab-etecsa";
     modal.style.cssText = "display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.85);padding:16px;overflow-y:auto;box-sizing:border-box;font-family:sans-serif;";
-    const curTotal = JSON.parse(localStorage.getItem("al_custom_towers") || "[]").length;
+    const curTotal = getTotal();
     modal.innerHTML = `<div style="max-width:460px;margin:20px auto;padding:16px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:16px;">ETECSA & Torres (${curTotal})</h3>
+        <h3 id="al-title" style="margin:0;font-size:16px;">ETECSA & Torres (${curTotal})</h3>
         <button type="button" id="al-close" style="padding:6px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;">Cerrar</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
@@ -77,25 +83,56 @@
         <button type="button" id="al-wipe" style="padding:7px 10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;">Borrar historial</button>
       </div>
       <textarea id="al-paste-text" rows="4" placeholder="Pega aquí 368.csv o JSON..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;color:#0f172a;background:#fff;margin-bottom:6px;"></textarea>
-      <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <button type="button" id="al-import-file-btn" style="padding:8px 12px;border-radius:8px;background:#0284c7;color:#fff;border:0;">Importar</button>
         <button type="button" id="al-paste-run" style="padding:8px 12px;border-radius:8px;background:#2563eb;color:#fff;border:0;">Importar pegado</button>
         <button type="button" id="al-clear-towers" style="padding:8px 10px;border-radius:8px;background:#334155;color:#fff;border:0;">Limpiar torres</button>
       </div>
+      <input id="al-file-input" type="file" accept="*/*,.csv,.json,text/*" style="position:fixed;left:-9999px;opacity:0;" />
       <input id="al-exp-date" type="datetime-local" style="padding:6px;border-radius:6px;color:#0f172a;background:#fff;" />
       <button type="button" id="al-chk" style="padding:7px 10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;">Ver paquete</button>
       <div id="al-msg" style="margin-top:8px;font-size:13px;color:#cbd5e1;">Listo. Torres guardadas: ${curTotal}</div>
     </div>`;
     document.body.appendChild(modal);
+
     const msgEl = modal.querySelector("#al-msg");
+    const titleEl = modal.querySelector("#al-title");
+    const fileInput = modal.querySelector("#al-file-input");
+
     fab.onclick = () => { modal.style.display = "block"; };
     modal.querySelector("#al-close").onclick = () => { modal.style.display = "none"; };
     modal.querySelectorAll("[data-c]").forEach(b => b.onclick = () => dial(b.dataset.c));
     modal.querySelector("#al-on").onclick = () => { if (window.AntenaBridge && AntenaBridge.startSignalWatch) AntenaBridge.startSignalWatch(); msgEl.textContent = "Aviso 4G ON."; };
     modal.querySelector("#al-off").onclick = () => { if (window.AntenaBridge && AntenaBridge.stopSignalWatch) AntenaBridge.stopSignalWatch(); msgEl.textContent = "Aviso 4G OFF."; };
     modal.querySelector("#al-wipe").onclick = () => { localStorage.removeItem("al_signal_samples"); localStorage.removeItem("al_user_tracks"); msgEl.textContent = "Historial borrado."; };
-    modal.querySelector("#al-clear-towers").onclick = () => { KEYS.forEach(k => localStorage.removeItem(k)); window.__LIBRE_IMPORTED_TOWERS__ = []; msgEl.textContent = "Torres importadas limpiadas."; };
-    modal.querySelector("#al-paste-run").onclick = () => { try { saveTowers(modal.querySelector("#al-paste-text").value, msgEl); } catch (e) { msgEl.textContent = "Error: " + e.message; } };
-    modal.querySelector("#al-chk").onclick = () => { const v = modal.querySelector("#al-exp-date").value; if (!v) { msgEl.textContent = "Elige fecha."; return; } const h = Math.round((new Date(v) - Date.now()) / 36e5); msgEl.textContent = h <= 0 ? "Vencido." : "Quedan ~" + h + " h."; };
+    modal.querySelector("#al-clear-towers").onclick = () => { KEYS.forEach(k => localStorage.removeItem(k)); window.__LIBRE_IMPORTED_TOWERS__ = []; titleEl.textContent = "ETECSA & Torres (0)"; msgEl.textContent = "Torres importadas limpiadas."; };
+
+    modal.querySelector("#al-import-file-btn").onclick = () => {
+      try { fileInput.value = ""; fileInput.click(); }
+      catch (e) { msgEl.textContent = "WebView sin selector; usa Importar pegado."; }
+    };
+    fileInput.addEventListener("change", () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try { saveTowers(String(reader.result || ""), msgEl, titleEl); }
+        catch (e) { msgEl.textContent = "Error: " + e.message; }
+      };
+      reader.onerror = () => { msgEl.textContent = "No se pudo leer el archivo."; };
+      reader.readAsText(f);
+    });
+
+    modal.querySelector("#al-paste-run").onclick = () => {
+      try { saveTowers(modal.querySelector("#al-paste-text").value, msgEl, titleEl); }
+      catch (e) { msgEl.textContent = "Error: " + e.message; }
+    };
+    modal.querySelector("#al-chk").onclick = () => {
+      const v = modal.querySelector("#al-exp-date").value;
+      if (!v) { msgEl.textContent = "Elige fecha."; return; }
+      const h = Math.round((new Date(v) - Date.now()) / 36e5);
+      msgEl.textContent = h <= 0 ? "Vencido." : "Quedan ~" + h + " h.";
+    };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
 })();
