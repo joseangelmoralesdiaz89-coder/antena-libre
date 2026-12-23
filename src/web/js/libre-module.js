@@ -27,23 +27,25 @@
       const cols = line.split(sep).map(c => c.trim().replace(/^"|"$/g, ""));
       const row = {};
       headers.forEach((h, i) => row[h] = cols[i] ?? "");
+      const lat = Number(row.lat || row.latitude || row.y || 0);
+      const lon = Number(row.lon || row.lng || row.longitude || row.x || 0);
       return {
-        id: row.id || row.cid || ("imp_" + idx),
-        lat: Number(row.lat || row.latitude || 0),
-        lon: Number(row.lon || row.lng || row.longitude || 0),
+        id: row.id || row.cid || row.cellid || ("imp_" + idx),
+        lat,
+        lon,
         mcc: row.mcc || "368",
         mnc: row.mnc || "01",
-        band: row.band || row.tech || "LTE",
+        band: row.band || row.tech || row.radio || "LTE",
         province: row.province || row.provincia || "Cuba",
         label: row.name || row.site || row.tower || ("Torre " + (idx + 1))
       };
     }).filter(t => !Number.isNaN(t.lat) && !Number.isNaN(t.lon) && (t.lat !== 0 || t.lon !== 0));
   }
 
-  function importRawText(raw, msgEl) {
+  function saveTowersText(raw, msgEl) {
     const trimmed = (raw || "").trim();
     if (!trimmed) {
-      msgEl.textContent = "Archivo o texto vacío.";
+      if (msgEl) msgEl.textContent = "Archivo o texto vacío.";
       return;
     }
     let towers = [];
@@ -57,7 +59,7 @@
     const merged = current.concat(towers);
     localStorage.setItem("al_custom_towers", JSON.stringify(merged));
     window.dispatchEvent(new CustomEvent("antena-towers-imported", { detail: { count: towers.length, total: merged.length } }));
-    msgEl.textContent = `Importadas ${towers.length} torres (total local: ${merged.length}).`;
+    if (msgEl) msgEl.textContent = `Importadas ${towers.length} torres (total local: ${merged.length}).`;
   }
 
   function mount() {
@@ -109,6 +111,14 @@
     const msgEl = modal.querySelector("#al-msg");
     const fileInput = modal.querySelector("#al-import-file");
 
+    window.LibreNativeImport = (txt) => {
+      try { saveTowersText(txt, msgEl); }
+      catch (e) { msgEl.textContent = "Error al importar: " + e.message; }
+    };
+    window.LibreNativeImportError = (err) => {
+      msgEl.textContent = "No se pudo leer el archivo: " + err;
+    };
+
     fab.onclick = () => { modal.style.display = "block"; };
     modal.querySelector("#al-close").onclick = () => { modal.style.display = "none"; };
     modal.addEventListener("click", (e) => { if (e.target === modal) modal.style.display = "none"; });
@@ -135,17 +145,18 @@
     };
 
     modal.querySelector("#al-import-btn").onclick = () => {
+      if (window.AntenaBridge && typeof AntenaBridge.pickTowersFile === "function") {
+        AntenaBridge.pickTowersFile();
+        return;
+      }
       fileInput.value = "";
       fileInput.click();
     };
     fileInput.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      try {
-        importRawText(await file.text(), msgEl);
-      } catch (err) {
-        msgEl.textContent = "Error al importar: " + err.message;
-      }
+      try { saveTowersText(await file.text(), msgEl); }
+      catch (err) { msgEl.textContent = "Error al importar: " + err.message; }
     });
 
     const pasteBox = modal.querySelector("#al-paste-box");
@@ -153,11 +164,8 @@
       pasteBox.style.display = pasteBox.style.display === "none" ? "block" : "none";
     };
     modal.querySelector("#al-paste-run").onclick = () => {
-      try {
-        importRawText(modal.querySelector("#al-paste-text").value, msgEl);
-      } catch (err) {
-        msgEl.textContent = "Error al cargar: " + err.message;
-      }
+      try { saveTowersText(modal.querySelector("#al-paste-text").value, msgEl); }
+      catch (err) { msgEl.textContent = "Error al cargar: " + err.message; }
     };
   }
 

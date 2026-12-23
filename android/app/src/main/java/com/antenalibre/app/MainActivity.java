@@ -22,6 +22,7 @@ public class MainActivity extends AppCompatActivity {
     super.onCreate(savedInstanceState);
         ensureWatchPermissions();
     setContentView(R.layout.activity_main);
+        try { android.webkit.WebView w = findViewById(android.R.id.content).findViewWithTag("webview"); if (w != null) sWebView = w; } catch (Exception ignored) {}
     web = findViewById(R.id.webview);
     bridge = new AntenaBridge(this);
     bridge.setWebView(web);
@@ -148,6 +149,50 @@ public class MainActivity extends AppCompatActivity {
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
+        }
+    }
+
+    public static android.webkit.WebView sWebView;
+    public static android.webkit.ValueCallback<android.net.Uri[]> sFileCb;
+    public static final int AL_PICK_TOWERS_REQ = 4099;
+
+    public void openTowersPicker() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, AL_PICK_TOWERS_REQ);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == AL_PICK_TOWERS_REQ) {
+            android.net.Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+            if (sFileCb != null) {
+                sFileCb.onReceiveValue(uri != null ? new android.net.Uri[]{uri} : null);
+                sFileCb = null;
+            }
+            if (uri != null && sWebView != null) {
+                new Thread(() -> {
+                    try (java.io.InputStream is = getContentResolver().openInputStream(uri);
+                         java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8))) {
+                        StringBuilder sb = new StringBuilder();
+                        String line;
+                        int count = 0;
+                        while ((line = br.readLine()) != null && count < 25000) {
+                            sb.append(line).append("\n");
+                            count++;
+                        }
+                        String jsonStr = org.json.JSONObject.quote(sb.toString());
+                        runOnUiThread(() -> sWebView.evaluateJavascript(
+                            "window.LibreNativeImport && window.LibreNativeImport(" + jsonStr + ");", null));
+                    } catch (Exception e) {
+                        String err = org.json.JSONObject.quote(e.getMessage());
+                        runOnUiThread(() -> sWebView.evaluateJavascript(
+                            "window.LibreNativeImportError && window.LibreNativeImportError(" + err + ");", null));
+                    }
+                }).start();
+            }
         }
     }
 }
