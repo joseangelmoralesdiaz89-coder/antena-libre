@@ -624,7 +624,7 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
 
     @android.webkit.JavascriptInterface
     public void startSignalWatch() {
-        android.content.Context ctx = activity.getApplicationContext();
+        android.content.Context ctx = act.getApplicationContext();
         android.content.Intent i = new android.content.Intent(ctx, SignalWatchService.class);
         if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
         else ctx.startService(i);
@@ -632,7 +632,7 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
 
     @android.webkit.JavascriptInterface
     public void stopSignalWatch() {
-        android.content.Context ctx = activity.getApplicationContext();
+        android.content.Context ctx = act.getApplicationContext();
         ctx.stopService(new android.content.Intent(ctx, SignalWatchService.class));
     }
 
@@ -642,6 +642,5 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
         String uri = "tel:" + android.net.Uri.encode(code);
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse(uri));
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-        activity.startActivity(i);
-    }
+        act.startActivity(i);
 }

@@ -75,7 +75,7 @@ public class SignalWatchService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
-        b.setContentTitle(title).setContentText(text).setSmallIcon(android.R.drawable.stat_sys_data_usb).setContentIntent(pi);
+        b.setContentTitle(title).setContentText(text).setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi);
         if (sound) {
             Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             b.setSound(uri).setAutoCancel(true);
