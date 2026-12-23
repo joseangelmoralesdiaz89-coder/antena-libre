@@ -133,10 +133,14 @@ public class MainActivity extends AppCompatActivity {
                         String line; int n = 0;
                         while ((line = br.readLine()) != null && n < 25000) { sb.append(line).append("\\n"); n++; }
                         String q = org.json.JSONObject.quote(sb.toString());
-                        runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("window.LibreNativeImport && window.LibreNativeImport(" + q + ");", null; } });
+                        final String qFinal = q;
+                        final android.webkit.WebView webFinal = web;
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { @Override public void run() { if (webFinal != null) webFinal.evaluateJavascript("window.LibreNativeImport && window.LibreNativeImport(" + qFinal + ");", null); } });
                     } catch (Exception e) {
                         String err = org.json.JSONObject.quote(e.getMessage());
-                        runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("window.LibreNativeImportError && window.LibreNativeImportError(" + err + ");", null; } });
+                        final String errFinal = err;
+                        final android.webkit.WebView webErr = web;
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { @Override public void run() { if (webErr != null) webErr.evaluateJavascript("window.LibreNativeImportError && window.LibreNativeImportError(" + errFinal + ");", null); } });
                     }
                 }).start();
             }
