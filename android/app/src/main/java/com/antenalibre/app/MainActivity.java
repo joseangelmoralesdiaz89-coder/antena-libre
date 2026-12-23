@@ -20,7 +20,6 @@ public class MainActivity extends AppCompatActivity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-        ensureWatchPermissions();
     setContentView(R.layout.activity_main);
     web = findViewById(R.id.webview);
     bridge = new AntenaBridge(this);
@@ -96,54 +95,32 @@ public class MainActivity extends AppCompatActivity {
     web.saveState(out);
   }
 
-    private void ensureWatchPermissions() {
-        if (android.os.Build.VERSION.SDK_INT >= 23) {
-            java.util.List<String> req = new java.util.ArrayList<>();
-            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                req.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
-            if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                req.add(android.Manifest.permission.POST_NOTIFICATIONS);
-            if (!req.isEmpty()) requestPermissions(req.toArray(new String[0]), 4041);
-        }
-    }
-
-    public static android.webkit.ValueCallback<android.net.Uri[]> alFileCb;
     public static final int AL_FILE_REQ = 4099;
     public void alOpenFilePicker() {
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
-        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        startActivityForResult(android.content.Intent.createChooser(i, "Elegir 368.csv o JSON"), AL_FILE_REQ);
+        startActivityForResult(Intent.createChooser(i, "Elegir 368.csv o JSON"), AL_FILE_REQ);
     }
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == AL_FILE_REQ) {
-            android.net.Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
-            if (alFileCb != null) {
-                alFileCb.onReceiveValue(uri != null ? new android.net.Uri[]{uri} : null);
-                alFileCb = null;
-            }
-            if (uri != null && web != null) {
-                new Thread(() -> {
+        if (requestCode == AL_FILE_REQ && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            final Uri uri = data.getData();
+            new Thread(new Runnable() {
+                @Override public void run() {
                     try (java.io.InputStream is = getContentResolver().openInputStream(uri);
                          java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8))) {
                         StringBuilder sb = new StringBuilder();
                         String line; int n = 0;
-                        while ((line = br.readLine()) != null && n < 25000) { sb.append(line).append("\\n"); n++; }
-                        String q = org.json.JSONObject.quote(sb.toString());
-                        final String qFinal = q;
-                        final android.webkit.WebView webFinal = web;
-                        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { @Override public void run() { if (webFinal != null) webFinal.evaluateJavascript("window.LibreNativeImport && window.LibreNativeImport(" + qFinal + ");", null); } });
-                    } catch (Exception e) {
-                        String err = org.json.JSONObject.quote(e.getMessage());
-                        final String errFinal = err;
-                        final android.webkit.WebView webErr = web;
-                        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { @Override public void run() { if (webErr != null) webErr.evaluateJavascript("window.LibreNativeImportError && window.LibreNativeImportError(" + errFinal + ");", null); } });
-                    }
-                }).start();
-            }
+                        while ((line = br.readLine()) != null && n < 25000) { sb.append(line).append("\n"); n++; }
+                        final String q = org.json.JSONObject.quote(sb.toString());
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                            @Override public void run() { if (web != null) web.evaluateJavascript("window.LibreNativeImport&&window.LibreNativeImport(" + q + ");", null); }
+                        });
+                    } catch (Exception ignored) {}
+                }
+            }).start();
         }
     }
 }

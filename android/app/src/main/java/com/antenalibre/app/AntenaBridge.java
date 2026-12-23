@@ -623,34 +623,12 @@ public class AntenaBridge implements SensorEventListener, LocationListener {
   }
 
     @android.webkit.JavascriptInterface
-    public void startSignalWatch() {
-        android.content.Context ctx = act.getApplicationContext();
-        android.content.Intent i = new android.content.Intent(ctx, SignalWatchService.class);
-        if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
-        else ctx.startService(i);
-    }
-
-    @android.webkit.JavascriptInterface
-    public void stopSignalWatch() {
-        android.content.Context ctx = act.getApplicationContext();
-        ctx.stopService(new android.content.Intent(ctx, SignalWatchService.class));
-    }
-
-    @android.webkit.JavascriptInterface
-    public void dialUssd(String code) {
-        if (code == null || code.isEmpty()) return;
-        String uri = "tel:" + android.net.Uri.encode(code);
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse(uri));
-        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-        act.startActivity(i);
-}
-
-    @android.webkit.JavascriptInterface
     public void pickTowersFile() {
         try {
-            if (act instanceof MainActivity) {
-                final MainActivity act = (MainActivity) act;
-                act.runOnUiThread(new Runnable() { @Override public void run() { act.alOpenFilePicker(); } });
+            android.content.Context c = getContext();
+            if (c instanceof MainActivity) {
+                final MainActivity a = (MainActivity) c;
+                a.runOnUiThread(new Runnable() { @Override public void run() { a.alOpenFilePicker(); } });
             }
         } catch (Exception ignored) {}
     }
