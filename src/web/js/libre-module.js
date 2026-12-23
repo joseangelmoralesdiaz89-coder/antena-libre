@@ -40,7 +40,7 @@
 
   function saveTowers(raw, msgEl, titleEl) {
     const txt = (raw || "").trim();
-    if (!txt) { msgEl.textContent = "Archivo vacío o sin pegar."; return; }
+    if (!txt) { msgEl.textContent = "Sin datos. Usa Importar pegado con 368.csv."; return; }
     let towers = [];
     if (txt.startsWith("{") || txt.startsWith("[")) {
       const p = JSON.parse(txt);
@@ -88,10 +88,10 @@
         <button type="button" id="al-paste-run" style="padding:8px 12px;border-radius:8px;background:#2563eb;color:#fff;border:0;">Importar pegado</button>
         <button type="button" id="al-clear-towers" style="padding:8px 10px;border-radius:8px;background:#334155;color:#fff;border:0;">Limpiar torres</button>
       </div>
-      <input id="al-file-input" type="file" accept="*/*,.csv,.json,text/*" style="position:fixed;left:-9999px;opacity:0;" />
+      <input id="al-file-input" type="file" accept="*/*" style="position:fixed;left:-9999px;opacity:0;" />
       <input id="al-exp-date" type="datetime-local" style="padding:6px;border-radius:6px;color:#0f172a;background:#fff;" />
       <button type="button" id="al-chk" style="padding:7px 10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #475569;">Ver paquete</button>
-      <div id="al-msg" style="margin-top:8px;font-size:13px;color:#cbd5e1;">Listo. Torres guardadas: ${curTotal}</div>
+      <div id="al-msg" style="margin-top:8px;font-size:13px;color:#cbd5e1;">Si Importar no abre archivos en este WebView, pega 368.csv y toca Importar pegado.</div>
     </div>`;
     document.body.appendChild(modal);
 
@@ -109,7 +109,12 @@
 
     modal.querySelector("#al-import-file-btn").onclick = () => {
       try { fileInput.value = ""; fileInput.click(); }
-      catch (e) { msgEl.textContent = "WebView sin selector; usa Importar pegado."; }
+      catch (_) {}
+      setTimeout(() => {
+        if (!fileInput.files || !fileInput.files.length) {
+          msgEl.textContent = "Este WebView no abrió el selector; usa Importar pegado.";
+        }
+      }, 600);
     };
     fileInput.addEventListener("change", () => {
       const f = fileInput.files && fileInput.files[0];
@@ -119,7 +124,6 @@
         try { saveTowers(String(reader.result || ""), msgEl, titleEl); }
         catch (e) { msgEl.textContent = "Error: " + e.message; }
       };
-      reader.onerror = () => { msgEl.textContent = "No se pudo leer el archivo."; };
       reader.readAsText(f);
     });
 
