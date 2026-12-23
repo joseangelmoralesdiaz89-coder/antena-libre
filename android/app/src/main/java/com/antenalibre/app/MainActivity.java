@@ -107,40 +107,4 @@ public class MainActivity extends AppCompatActivity {
             if (!req.isEmpty()) requestPermissions(req.toArray(new String[0]), 4041);
         }
     }
-
-    private android.webkit.ValueCallback<android.net.Uri[]> filePathCallback;
-    private static final int FILE_CHOOSER_REQ = 4042;
-
-    private void enableFileChooser(android.webkit.WebView wv) {
-        if (wv == null) return;
-        wv.setWebChromeClient(new android.webkit.WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(android.webkit.WebView webView, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams params) {
-                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                filePathCallback = cb;
-                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
-                intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                try {
-                    startActivityForResult(android.content.Intent.createChooser(intent, "Elegir archivo JSON o CSV"), FILE_CHOOSER_REQ);
-                } catch (Exception e) {
-                    filePathCallback = null;
-                    return false;
-                }
-                return true;
-            }
-        });
-    }
-
-
-    public static android.webkit.WebView sWebView;
-    public static android.webkit.ValueCallback<android.net.Uri[]> sFileCb;
-    public static final int AL_PICK_TOWERS_REQ = 4099;
-
-    public void openTowersPicker() {
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        startActivityForResult(i, AL_PICK_TOWERS_REQ);
-    }
 }
